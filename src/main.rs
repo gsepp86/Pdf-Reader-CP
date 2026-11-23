@@ -13,7 +13,7 @@ const A4: (f32, f32) = (595.0, 842.0); // punti (1/72")
 const ICON: &[u8] = include_bytes!("../assets/icon.png");
 const DONATE_URL: &str = "https://paypal.me/PeppeCP";
 const GITHUB_URL: &str = "https://github.com/gsepp86/Pdf-Reader-CP";
-const VERSION: &str = "3.3";
+const VERSION: &str = "3.4";
 const NUPS: [u32; 6] = [1, 2, 4, 6, 9, 16]; // pagine per foglio
 
 // ---------- impostazioni di stampa (salvate: servono a "Stampa subito") ----------
@@ -56,10 +56,10 @@ impl PrintPrefs {
 
 #[derive(Serialize, Deserialize, Clone, PartialEq)]
 #[serde(default)]
-struct Settings { printer: String, copies: u32, collate: bool, sel: PageSel, custom: String, scale: ScaleMode, pct: u32, rotate: bool, center: bool, nup: u32, poster: u32, poster_overlap: u32, border: bool, color: ColorMode, bright: i32, contrast: i32, drv_printer: String, drv_mode: String, background: bool, start_max: bool, start_pan: bool, fit_page: bool, ask_copies: bool, start_mode: StartMode, reset_std: bool, use_driver_defaults: bool, view: PageView, thumb_on: bool, facing: bool, lang: Lang, mine: PrintPrefs }
+struct Settings { printer: String, copies: u32, collate: bool, sel: PageSel, custom: String, scale: ScaleMode, pct: u32, shift_x: f32, shift_y: f32, rotate: bool, center: bool, nup: u32, poster: u32, poster_overlap: u32, border: bool, color: ColorMode, bright: i32, contrast: i32, drv_printer: String, drv_mode: String, background: bool, start_max: bool, start_pan: bool, fit_page: bool, ask_copies: bool, start_mode: StartMode, reset_std: bool, use_driver_defaults: bool, view: PageView, thumb_on: bool, facing: bool, lang: Lang, mine: PrintPrefs }
 impl Default for Settings {
     fn default() -> Self {
-        Self { printer: String::new(), copies: 1, collate: true, sel: PageSel::All, custom: "1-".into(), scale: ScaleMode::Fit, pct: 100, rotate: true, center: true, nup: 1, poster: 0, poster_overlap: 0, border: true, color: ColorMode::Color, bright: 0, contrast: 0, drv_printer: String::new(), drv_mode: String::new(), background: false, start_max: true, start_pan: false, fit_page: false, ask_copies: true, start_mode: StartMode::Last, reset_std: true, use_driver_defaults: true, view: PageView::Thumbs, thumb_on: true, facing: false, lang: Lang::It, mine: PrintPrefs::default() }
+        Self { printer: String::new(), copies: 1, collate: true, sel: PageSel::All, custom: "1-".into(), scale: ScaleMode::Fit, pct: 100, shift_x: 0.0, shift_y: 0.0, rotate: true, center: true, nup: 1, poster: 0, poster_overlap: 0, border: true, color: ColorMode::Color, bright: 0, contrast: 0, drv_printer: String::new(), drv_mode: String::new(), background: false, start_max: true, start_pan: false, fit_page: false, ask_copies: true, start_mode: StartMode::Last, reset_std: true, use_driver_defaults: true, view: PageView::Thumbs, thumb_on: true, facing: false, lang: Lang::It, mine: PrintPrefs::default() }
     }
 }
 impl Settings {
@@ -81,7 +81,7 @@ impl Settings {
         }
         if self.reset_std {
             self.nup = 1; self.poster = 0; self.sel = PageSel::All; self.custom = "1-".into();
-            self.scale = ScaleMode::Fit; self.pct = 100; self.collate = true;
+            self.scale = ScaleMode::Fit; self.pct = 100; self.shift_x = 0.0; self.shift_y = 0.0; self.collate = true;
         }
     }
 
@@ -238,7 +238,12 @@ fn compose(_pdfium: &Pdfium, docs: &[Doc], items: &[(u64, usize)], pap: (f32, f3
         let s = if n > 1 { fit } else { match st.scale { ScaleMode::Fit => fit, ScaleMode::Actual => 1.0, ScaleMode::Custom => st.pct.clamp(25, 200) as f32 / 100.0 } };
         let (w, h) = (pw * s, ph * s);
         let (cx, cy) = ((i % cols) as f32 * cw + m, (i / cols) as f32 * ch + m);
-        let (x, y) = if st.center || n > 1 { (cx + (aw - w) / 2.0, cy + (ah - h) / 2.0) } else { (cx, cy) };
+        let (mut x, mut y) = if st.center || n > 1 { (cx + (aw - w) / 2.0, cy + (ah - h) / 2.0) } else { (cx, cy) };
+        // Proporzione personalizzata: la pagina si sposta di quanto scelto (mm), per centrarla a mano sul foglio.
+        if n == 1 && st.scale == ScaleMode::Custom {
+            x += st.shift_x / 25.4 * 72.0;
+            y += st.shift_y / 25.4 * 72.0;
+        }
         let (iw, ih, data) = render(&d.pdf, p, ((w * ppp) as i32).max(8))?;
         let (xi, yi) = ((x * ppp) as i32, (y * ppp) as i32);
         blit(&mut buf, bw, bh, &data, iw, ih, xi, yi);
@@ -573,6 +578,7 @@ struct RawKey {
     border: bool,
     scale: ScaleMode,
     pct: u32,
+    shift: (i32, i32),
     rotate: bool,
     center: bool,
     paper: (i32, i32),
@@ -1332,6 +1338,7 @@ impl App {
         let d0 = &self.draft;
         let rk = RawKey {
             di, prev, sel: d0.sel, custom: d0.custom.clone(), nup: d0.nup, border: d0.border, scale: d0.scale, pct: d0.pct,
+            shift: ((d0.shift_x * 10.0) as i32, (d0.shift_y * 10.0) as i32),
             rotate: d0.rotate, center: d0.center, paper: (self.paper.0 as i32, self.paper.1 as i32),
             poster: (d0.poster, d0.poster_overlap), res: (ppp * 1000.0) as u32,
         };
@@ -1423,6 +1430,20 @@ impl App {
                                     ui.radio_value(&mut self.draft.scale, ScaleMode::Custom, "Proporzione personalizzata");
                                     ui.add_enabled(self.draft.scale == ScaleMode::Custom, egui::DragValue::new(&mut self.draft.pct).range(25..=200).suffix(" %"));
                                 });
+                                if self.draft.scale == ScaleMode::Custom {
+                                    ui.horizontal(|ui| {
+                                        ui.label("Sposta la pagina");
+                                        ui.add(egui::DragValue::new(&mut self.draft.shift_x).speed(0.5).range(-300.0..=300.0).prefix("X ").suffix(" mm"))
+                                            .on_hover_text("Spostamento orizzontale: positivo a destra, negativo a sinistra");
+                                        ui.add(egui::DragValue::new(&mut self.draft.shift_y).speed(0.5).range(-300.0..=300.0).prefix("Y ").suffix(" mm"))
+                                            .on_hover_text("Spostamento verticale: positivo in basso, negativo in alto");
+                                        if ui.add(Button::new("Centra").min_size(Vec2::new(56.0, 22.0)))
+                                            .on_hover_text("Riporta la pagina al centro del foglio (X 0, Y 0)").clicked() {
+                                            self.draft.shift_x = 0.0; self.draft.shift_y = 0.0;
+                                        }
+                                    });
+                                    ui.label(RichText::new("Puoi spostare la pagina anche trascinando con il mouse l'anteprima a destra; un clic centra la pagina nel punto scelto.").weak().small());
+                                }
                             });
                             ui.checkbox(&mut self.draft.rotate, "Ruota automaticamente");
                             ui.checkbox(&mut self.draft.center, "Centra automaticamente");
@@ -1473,7 +1494,26 @@ impl App {
                     let mm = |p: f32| (p / 72.0 * 25.4).round() as i32;
                     ui.label(format!("Carta: {} × {} mm", mm(pw), mm(ph)));
                     let k = (300.0 / pw).min(424.0 / ph);
-                    let (rect, _) = ui.allocate_exact_size(Vec2::new(pw * k, ph * k), egui::Sense::hover());
+                    // con «Proporzione personalizzata» l'anteprima si trascina (o si clicca) per centrare la pagina sul foglio
+                    let can_shift = self.draft.nup == 1 && self.draft.poster < 2 && self.draft.scale == ScaleMode::Custom;
+                    let (rect, resp) = ui.allocate_exact_size(Vec2::new(pw * k, ph * k), if can_shift { egui::Sense::click_and_drag() } else { egui::Sense::hover() });
+                    if can_shift {
+                        if resp.dragged() {
+                            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+                            let d = ui.input(|i| i.pointer.delta());
+                            self.draft.shift_x = (self.draft.shift_x + d.x / k * 25.4 / 72.0).clamp(-300.0, 300.0);
+                            self.draft.shift_y = (self.draft.shift_y + d.y / k * 25.4 / 72.0).clamp(-300.0, 300.0);
+                        } else if resp.hovered() {
+                            ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+                        }
+                        if resp.clicked() {
+                            if let Some(pos) = resp.interact_pointer_pos() { // clic: la pagina si centra nel punto scelto
+                                let c = rect.center();
+                                self.draft.shift_x = ((pos.x - c.x) / k * 25.4 / 72.0).clamp(-300.0, 300.0);
+                                self.draft.shift_y = ((pos.y - c.y) / k * 25.4 / 72.0).clamp(-300.0, 300.0);
+                            }
+                        }
+                    }
                     ui.painter().rect_filled(rect, 0.0, Color32::WHITE);
                     if let Some((_, t)) = &self.pv {
                         ui.painter().image(t.id(), rect, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
@@ -1487,6 +1527,15 @@ impl App {
                         ui.label(format!("Foglio {} di {} · poster {}×{} · riquadro {}, {}", prev + 1, sheets.max(1), self.draft.poster, self.draft.poster, r + 1, c + 1));
                     } else {
                         ui.label(format!("Foglio {} di {} · {} pag. per foglio", prev + 1, sheets.max(1), nup));
+                    }
+                    if can_shift {
+                        ui.horizontal(|ui| {
+                            ui.label(RichText::new("Trascina l'anteprima per spostare la pagina · clic = centra lì").weak().small());
+                            if ui.add(Button::new("Centra").min_size(Vec2::new(56.0, 22.0)))
+                                .on_hover_text("Riporta la pagina al centro del foglio (X 0, Y 0)").clicked() {
+                                self.draft.shift_x = 0.0; self.draft.shift_y = 0.0;
+                            }
+                        });
                     }
                 });
             });

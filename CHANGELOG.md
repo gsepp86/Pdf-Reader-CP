@@ -1,5 +1,13 @@
 # Novità
 
+## PDF Reader CP 3.4
+Programma opensource progettato da Peppe CP con l'aiuto della IA.
+
+### Novità
+- **Sposta la pagina con la proporzione personalizzata**: scegliendo **Proporzione personalizzata** nella finestra **Stampa…** la pagina si può spostare per centrarla come serve. Si trascina con il mouse direttamente sull'anteprima a destra, oppure si clicca su un punto dell'anteprima per centrare lì la pagina; in alternativa si scrivono i valori **X** e **Y** (in mm) accanto alla percentuale. Il pulsante **Centra** riporta lo spostamento a 0.
+- Lo spostamento vale sia per l'anteprima sia per la stampa, viene salvato con le altre impostazioni (quindi è usato anche da **Stampa subito** e **STAMPA TUTTO**) e viene azzerato dal ripristino della stampa standard.
+- Versione del programma portata alla 3.4.
+
 ## PDF Reader CP 3.3
 Programma opensource progettato da Peppe CP con l'aiuto della IA.
 

@@ -1,7 +1,7 @@
-# PDF Reader CP 3.3
+# PDF Reader CP 3.4
 Programma opensource progettato da Peppe CP con l'aiuto della IA.
 
-In questa nuova build è stato aggiunto il supporto in inglese (attualmente supporta italiano e inglese)
+In questa nuova build è stato aggiunto il supporto in inglese (attualmente supporta italiano e inglese) e la possibilità di spostare la pagina nella stampa con proporzione personalizzata.
 
 ## Se vuoi contribuire al mio lavoro ti lascio in basso il pulsante per contribuire anche con una piccola donazione simbolica visto il tempo che ti farò risparmiare per stampare grossi quantitativi di pdf ;-)
 
@@ -11,7 +11,7 @@ Lettore PDF a schede in Rust (egui + PDFium): una sola barra in alto con schede 
 
 ## Creare l'installer per Windows
 **Metodo 1 - sul tuo PC (Windows 10/11 x64):** installa Rust (https://rustup.rs), poi doppio clic su `build.bat`.
-Scarica da solo pdfium.dll e Inno Setup e produce `dist\PDFReaderCP_Setup_3.3.exe`.
+Scarica da solo pdfium.dll e Inno Setup e produce `dist\PDFReaderCP_Setup_3.4.exe`.
 
 **Metodo 2 - senza installare nulla:** carica la cartella su GitHub, poi Actions > "Crea installer" > Run workflow.
 L'installer si scarica dagli "Artifacts" a fine lavoro; se nel campo `release_tag` scrivi il nome di un tag (per esempio `3.3`)
@@ -31,6 +31,7 @@ viene anche allegato alla release di quel tag. Il workflow parte da solo a ogni 
 - **Istanza unica**: se il programma e' gia' aperto, un altro PDF (doppio clic, "Apri con", riga di comando) si apre in una nuova scheda della stessa finestra, che torna in primo piano. Usa la porta locale 127.0.0.1:47653.
 - La finestra si apre sempre ingrandita. Ogni scheda ha la sua "x" di chiusura integrata (clic con la rotellina = chiudi).
 - Stampa...: scala **Adatta alla pagina**, **Dimensioni reali (100%)** oppure **Proporzione personalizzata** (25-200 %); con piu' pagine per foglio la scala e' automatica.
+- **Sposta la pagina (proporzione personalizzata)**: con **Proporzione personalizzata** la pagina si può spostare per centrarla come serve: trascina con il mouse l'anteprima a destra, oppure clicca su un punto dell'anteprima per centrare lì la pagina. I valori **X** e **Y** (in mm) si possono anche scrivere nella finestra e il pulsante **Centra** riporta tutto a 0. Lo spostamento vale per anteprima e stampa, e viene ricordato con le altre impostazioni.
 - **Testo selezionabile**: trascina il mouse sul testo della pagina, poi Ctrl+C (o tasto destro > Copia). Ctrl+A seleziona tutto il testo della pagina. I PDF scansionati (solo immagini) non hanno testo da selezionare.
 - Con il testo selezionato non si trascina piu' la pagina col mouse: usa rotellina e barre di scorrimento.
 - **Poster**: nella finestra di stampa, sezione *Poster*, si sceglie **2 × 2**, **3 × 3** o **4 × 4**: ogni pagina viene ingrandita e divisa su più fogli, con **sovrapposizione** (0-30 mm) per ritagliare e incollare i bordi. Il numero di fogli per copia è indicato nella finestra e nell'anteprima.
