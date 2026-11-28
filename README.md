@@ -1,7 +1,7 @@
-# PDF Reader CP 3.4
+# PDF Reader CP 3.5
 Programma opensource progettato da Peppe CP con l'aiuto della IA.
 
-In questa nuova build è stato aggiunto il supporto in inglese (attualmente supporta italiano e inglese) e la possibilità di spostare la pagina nella stampa con proporzione personalizzata.
+In questa nuova build è stato aggiunto il modo **Escludi** nella stampa (tutte le pagine tranne quelle scelte, per esempio tranne la 3 e la 4) e un tasto che azzera luminosità e contrasto; dall'edizione 3.4 c'è il supporto in inglese (italiano e inglese) e la possibilità di spostare la pagina nella stampa con proporzione personalizzata.
 
 ## Se vuoi contribuire al mio lavoro ti lascio in basso il pulsante per contribuire anche con una piccola donazione simbolica visto il tempo che ti farò risparmiare per stampare grossi quantitativi di pdf ;-)
 
@@ -11,7 +11,7 @@ Lettore PDF a schede in Rust (egui + PDFium): una sola barra in alto con schede 
 
 ## Creare l'installer per Windows
 **Metodo 1 - sul tuo PC (Windows 10/11 x64):** installa Rust (https://rustup.rs), poi doppio clic su `build.bat`.
-Scarica da solo pdfium.dll e Inno Setup e produce `dist\PDFReaderCP_Setup_3.4.exe`.
+Scarica da solo pdfium.dll e Inno Setup e produce `dist\PDFReaderCP_Setup_3.5.exe`.
 
 **Metodo 2 - senza installare nulla:** carica la cartella su GitHub, poi Actions > "Crea installer" > Run workflow.
 L'installer si scarica dagli "Artifacts" a fine lavoro; se nel campo `release_tag` scrivi il nome di un tag (per esempio `3.3`)
@@ -37,7 +37,7 @@ viene anche allegato alla release di quel tag. Il workflow parte da solo a ogni 
 - **Poster**: nella finestra di stampa, sezione *Poster*, si sceglie **2 × 2**, **3 × 3** o **4 × 4**: ogni pagina viene ingrandita e divisa su più fogli, con **sovrapposizione** (0-30 mm) per ritagliare e incollare i bordi. Il numero di fogli per copia è indicato nella finestra e nell'anteprima.
 - **Cerca aggiornamenti**: nella finestra Info (File > Info) il pulsante controlla l'ultima versione pubblicata e, se ce n'è una più recente, apre la pagina per scaricarla.
 - **Stampa...**: pulsante **Impostazioni driver stampante...** (proprieta' del driver: fronte/retro, vassoio, qualita', colore, finitura...). Le scelte del driver vengono usate nella stampa e ricordate per quella stampante; la carta dell'anteprima segue quella del driver.
-- **Colore, luminosita' e contrasto**: Colori / Automatico / Bianco e nero (che alla fine è scala di grigi), cursore Scuro-Chiaro e cursore **Contrasto** (meno contrasto = grigi più tenui, più contrasto = neri più decisi, utile per scansioni sbiadite; valgono per anteprima e stampa).
+- **Colore, luminosita' e contrasto**: Colori / Automatico / Bianco e nero (che alla fine è scala di grigi), cursore Scuro-Chiaro e cursore **Contrasto** (meno contrasto = grigi più tenui, più contrasto = neri più decisi, utile per scansioni sbiadite; valgono per anteprima e stampa). Il tasto **Azzera luminosità e contrasto** riporta a zero entrambi i cursori.
 - **Copie**: pulsanti - e + accanto al numero. Con piu' di una copia il programma chiede conferma ("Sicuro di voler stampare N copie del file?", oppure "...dei file aperti?" con STAMPA TUTTO).
 - **Fluidita'**: i PDF restano aperti in memoria; durante ridimensionamento e zoom la pagina non viene ridisegnata a ogni passo (si affina appena ti fermi); nell'anteprima di stampa i cursori chiaro/scuro e contrasto e la scelta del colore non ricompongono il foglio.
 - **Strumenti** (accanto alle icone di stampa): **Seleziona testo** (T) e **Sposta la pagina con il mouse** (H, trascinando la pagina).
@@ -47,6 +47,7 @@ viene anche allegato alla release di quel tag. Il workflow parte da solo a ogni 
 - **Impostazioni** (File > Impostazioni..., Ctrl+,): finestra con due sezioni, Generale (apri sempre in secondo piano, avvia ingrandita, strumento e vista iniziali, **lingua della finestra** (Italiano o English), **pagine all'avvio**: mini anteprime a sinistra, pagine affiancate oppure come al precedente avvio con salvataggio automatico) e Stampa (stampante, copie, pagine per foglio, colore, conferma con piu' copie). Si salvano con "Salva" nel file settings.json.
 - **In secondo piano**: con l'opzione attiva (anche da File > Apri sempre in secondo piano) la finestra parte senza prendere il focus e i PDF aperti da un secondo avvio si aggiungono come schede senza portarla davanti.
 - **Intervallo personalizzato**: si possono ripetere le pagine, per esempio `1,1` (pagina 1 due volte, utile con 2 su 1), `2x3` (pagina 2 tre volte) o `1-3x2` (ogni pagina due volte).
+- **Escludi pagine**: in **Stampa… > Intervallo pagine** il modo **Escludi** stampa tutte le pagine tranne quelle scritte (per esempio `3,4` oppure `3-4`); la finestra mostra subito quante pagine usciranno. Vale anche per Stampa subito e STAMPA TUTTO.
 - **Schede**: la barra di scorrimento compare sotto le schede solo quando sono troppe.
 
 ## Se vuoi contribuire al mio lavoro ti lascio in basso il pulsante per contribuire anche con una piccola donazione simbolica visto il tempo che ti farò risparmiare per stampare grossi quantitativi di pdf ;-)

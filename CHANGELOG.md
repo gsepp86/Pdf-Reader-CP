@@ -1,5 +1,13 @@
 # Novità
 
+## PDF Reader CP 3.5
+Programma opensource progettato da Peppe CP con l'aiuto della IA.
+
+### Novità
+- **Stampa tutte le pagine tranne alcune**: in **Stampa… > Intervallo pagine** c'è il nuovo modo **Escludi**: si scrivono le pagine da saltare (per esempio `3,4` oppure `3-4`) e tutte le altre vengono stampate, con l'indicazione immediata di quante pagine usciranno. Vale anche per **Stampa subito** e **STAMPA TUTTO**, e viene ricordato con le altre impostazioni.
+- **Azzera luminosità e contrasto**: nella sezione *Colore, luminosità e contrasto* un solo tasto riporta a zero il cursore Scuro-Chiaro e quello del Contrasto.
+- Versione del programma portata alla 3.5.
+
 ## PDF Reader CP 3.4
 Programma opensource progettato da Peppe CP con l'aiuto della IA.
 

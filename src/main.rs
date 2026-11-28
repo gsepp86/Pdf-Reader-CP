@@ -1,4 +1,4 @@
-// PDF Reader CP 3.3 - Programma opensource progettato da Peppe CP con l'aiuto della IA.
+// PDF Reader CP 3.5 - Programma opensource progettato da Peppe CP con l'aiuto della IA.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use eframe::egui::{self, Button, Color32, RichText, Vec2};
 use pdfium_render::prelude::*;
@@ -13,12 +13,12 @@ const A4: (f32, f32) = (595.0, 842.0); // punti (1/72")
 const ICON: &[u8] = include_bytes!("../assets/icon.png");
 const DONATE_URL: &str = "https://paypal.me/PeppeCP";
 const GITHUB_URL: &str = "https://github.com/gsepp86/Pdf-Reader-CP";
-const VERSION: &str = "3.4";
+const VERSION: &str = "3.5";
 const NUPS: [u32; 6] = [1, 2, 4, 6, 9, 16]; // pagine per foglio
 
 // ---------- impostazioni di stampa (salvate: servono a "Stampa subito") ----------
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq)]
-enum PageSel { All, Current, Custom }
+enum PageSel { All, Current, Custom, Except }
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq)]
 enum ScaleMode { Fit, Actual, Custom }
@@ -56,10 +56,10 @@ impl PrintPrefs {
 
 #[derive(Serialize, Deserialize, Clone, PartialEq)]
 #[serde(default)]
-struct Settings { printer: String, copies: u32, collate: bool, sel: PageSel, custom: String, scale: ScaleMode, pct: u32, shift_x: f32, shift_y: f32, rotate: bool, center: bool, nup: u32, poster: u32, poster_overlap: u32, border: bool, color: ColorMode, bright: i32, contrast: i32, drv_printer: String, drv_mode: String, background: bool, start_max: bool, start_pan: bool, fit_page: bool, ask_copies: bool, start_mode: StartMode, reset_std: bool, use_driver_defaults: bool, view: PageView, thumb_on: bool, facing: bool, lang: Lang, mine: PrintPrefs }
+struct Settings { printer: String, copies: u32, collate: bool, sel: PageSel, custom: String, except: String, scale: ScaleMode, pct: u32, shift_x: f32, shift_y: f32, rotate: bool, center: bool, nup: u32, poster: u32, poster_overlap: u32, border: bool, color: ColorMode, bright: i32, contrast: i32, drv_printer: String, drv_mode: String, background: bool, start_max: bool, start_pan: bool, fit_page: bool, ask_copies: bool, start_mode: StartMode, reset_std: bool, use_driver_defaults: bool, view: PageView, thumb_on: bool, facing: bool, lang: Lang, mine: PrintPrefs }
 impl Default for Settings {
     fn default() -> Self {
-        Self { printer: String::new(), copies: 1, collate: true, sel: PageSel::All, custom: "1-".into(), scale: ScaleMode::Fit, pct: 100, shift_x: 0.0, shift_y: 0.0, rotate: true, center: true, nup: 1, poster: 0, poster_overlap: 0, border: true, color: ColorMode::Color, bright: 0, contrast: 0, drv_printer: String::new(), drv_mode: String::new(), background: false, start_max: true, start_pan: false, fit_page: false, ask_copies: true, start_mode: StartMode::Last, reset_std: true, use_driver_defaults: true, view: PageView::Thumbs, thumb_on: true, facing: false, lang: Lang::It, mine: PrintPrefs::default() }
+        Self { printer: String::new(), copies: 1, collate: true, sel: PageSel::All, custom: "1-".into(), except: String::new(), scale: ScaleMode::Fit, pct: 100, shift_x: 0.0, shift_y: 0.0, rotate: true, center: true, nup: 1, poster: 0, poster_overlap: 0, border: true, color: ColorMode::Color, bright: 0, contrast: 0, drv_printer: String::new(), drv_mode: String::new(), background: false, start_max: true, start_pan: false, fit_page: false, ask_copies: true, start_mode: StartMode::Last, reset_std: true, use_driver_defaults: true, view: PageView::Thumbs, thumb_on: true, facing: false, lang: Lang::It, mine: PrintPrefs::default() }
     }
 }
 impl Settings {
@@ -80,7 +80,7 @@ impl Settings {
             if self.use_driver_defaults { self.drv_printer.clear(); self.drv_mode.clear(); } // si usano le impostazioni predefinite del driver
         }
         if self.reset_std {
-            self.nup = 1; self.poster = 0; self.sel = PageSel::All; self.custom = "1-".into();
+            self.nup = 1; self.poster = 0; self.sel = PageSel::All; self.custom = "1-".into(); self.except.clear();
             self.scale = ScaleMode::Fit; self.pct = 100; self.shift_x = 0.0; self.shift_y = 0.0; self.collate = true;
         }
     }
@@ -101,6 +101,11 @@ fn pages_for(st: &Settings, cur: usize, n: usize) -> Vec<usize> {
     match st.sel {
         PageSel::All => (0..n).collect(),
         PageSel::Current => vec![cur],
+        PageSel::Except => {
+            // tutte le pagine tranne quelle scritte: "3,4" oppure "3-4" (anche "1-3, 7")
+            let ex = excluded_pages(&st.except, n);
+            (0..n).filter(|p| !ex.contains(p)).collect()
+        }
         PageSel::Custom => {
             // es. "1-3, 5"  |  "1,1" = pagina 1 due volte  |  "2x3" = pagina 2 per 3 volte (anche "1-3x2": ogni pagina due volte)
             let mut v = vec![];
@@ -119,6 +124,22 @@ fn pages_for(st: &Settings, cur: usize, n: usize) -> Vec<usize> {
             v
         }
     }
+}
+
+/// Pagine da NON stampare (indici da 0), lette da "3,4", "3-4" oppure "1-3, 7".
+fn excluded_pages(spec: &str, n: usize) -> Vec<usize> {
+    let mut v = vec![];
+    for part in spec.split(',') {
+        let part = part.trim().to_lowercase();
+        if part.is_empty() { continue; }
+        let (a, b) = match part.split_once('-') {
+            Some((a, b)) => (a.trim().parse::<usize>().unwrap_or(1), if b.trim().is_empty() { n } else { b.trim().parse::<usize>().unwrap_or(n) }),
+            None => { let x = part.parse::<usize>().unwrap_or(0); (x, x) }
+        };
+        if a == 0 { continue; }
+        for p in a.max(1)..=b.min(n) { v.push(p - 1); }
+    }
+    v
 }
 
 /// Un foglio da stampare: le pagine (documento + indice) che ci vanno sopra e, in modalita' poster, il riquadro.
@@ -574,6 +595,7 @@ struct RawKey {
     prev: usize,
     sel: PageSel,
     custom: String,
+    except: String,
     nup: u32,
     border: bool,
     scale: ScaleMode,
@@ -920,6 +942,7 @@ impl App {
         let c = st.copies.max(1) as usize;
         let total: usize = ids.iter().filter_map(|id| self.docs.iter().find(|d| d.id == *id))
             .map(|d| sheets_for(&st, d.id, &pages_for(&st, d.cur, d.sizes.len())).len() * c).sum();
+        if total == 0 { err("Nessuna pagina da stampare con l'intervallo scelto"); return; }
         self.task.push(PrintTask { ids, items: vec![], group: false, st, di: 0, job: None, sheets: vec![], order: vec![], pos: 0, area: (595.0, 842.0, 72.0), last: None, total, done: 0, cancel: false, start: Instant::now() + Duration::from_secs(2) });
     }
 
@@ -1337,7 +1360,7 @@ impl App {
         let ppp = (boxk * ctx.pixels_per_point() * 1.5).clamp(0.5, 4.0);
         let d0 = &self.draft;
         let rk = RawKey {
-            di, prev, sel: d0.sel, custom: d0.custom.clone(), nup: d0.nup, border: d0.border, scale: d0.scale, pct: d0.pct,
+            di, prev, sel: d0.sel, custom: d0.custom.clone(), except: d0.except.clone(), nup: d0.nup, border: d0.border, scale: d0.scale, pct: d0.pct,
             shift: ((d0.shift_x * 10.0) as i32, (d0.shift_y * 10.0) as i32),
             rotate: d0.rotate, center: d0.center, paper: (self.paper.0 as i32, self.paper.1 as i32),
             poster: (d0.poster, d0.poster_overlap), res: (ppp * 1000.0) as u32,
@@ -1404,14 +1427,25 @@ impl App {
                         });
                         ui.group(|ui| {
                             ui.label(RichText::new(format!("Intervallo pagine · {n} totali")).strong().color(ACCENT));
-                            ui.horizontal(|ui| {
+                            ui.horizontal_wrapped(|ui| {
                                 ui.radio_value(&mut self.draft.sel, PageSel::All, "Tutto");
                                 ui.radio_value(&mut self.draft.sel, PageSel::Current, "Corrente");
                                 ui.radio_value(&mut self.draft.sel, PageSel::Custom, "Personalizzato");
+                                ui.radio_value(&mut self.draft.sel, PageSel::Except, "Escludi")
+                                    .on_hover_text("Stampa tutte le pagine tranne quelle indicate (es. tranne la 3 e la 4)");
                             });
                             if self.draft.sel == PageSel::Custom {
                                 ui.text_edit_singleline(&mut self.draft.custom);
                                 ui.label(RichText::new("Esempi: 1-3, 5  ·  1,1 (pagina 1 due volte)  ·  2x3 (pagina 2 tre volte)").weak().small());
+                            }
+                            if self.draft.sel == PageSel::Except {
+                                ui.horizontal(|ui| {
+                                    ui.label("Tranne le pagine");
+                                    ui.add(egui::TextEdit::singleline(&mut self.draft.except).hint_text("3, 4").desired_width(170.0));
+                                });
+                                ui.label(RichText::new("Esempi: 3,4  ·  3-4  ·  1-3, 7 ; le altre pagine si stampano normalmente. Vuoto = tutte le pagine.").weak().small());
+                                let keep = pages_for(&self.draft, self.docs[di].cur, n).len();
+                                ui.label(RichText::new(format!("Verranno stampate {keep} pagine su {n}")).weak().small());
                             }
                         });
                         ui.group(|ui| {
@@ -1485,6 +1519,10 @@ impl App {
                                 ui.add(egui::Slider::new(&mut self.draft.contrast, -100..=100).show_value(false)).on_hover_text("Meno contrasto = grigi più tenui; più contrasto = neri più decisi, utile per scansioni sbiadite");
                                 if ui.add(Button::new("0").min_size(Vec2::new(30.0, 24.0))).on_hover_text("Azzera contrasto").clicked() { self.draft.contrast = 0; }
                             });
+                            if ui.add(Button::new("Azzera luminosità e contrasto").min_size(Vec2::new(238.0, 26.0)))
+                                .on_hover_text("Riporta a zero il cursore Scuro-Chiaro e il cursore Contrasto").clicked() {
+                                self.draft.bright = 0; self.draft.contrast = 0;
+                            }
                         });
                         ui.label(RichText::new("Le impostazioni vengono ricordate per «Stampa subito».").weak());
                     });
