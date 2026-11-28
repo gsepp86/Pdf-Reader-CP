@@ -1,5 +1,14 @@
 # Novità
 
+## PDF Reader CP 3.7
+Programma opensource progettato da Peppe CP con l'aiuto della IA.
+
+### Novità
+- **Testo selezionabile nel PDF salvato**: in **Stampa…** c'è la nuova opzione **Testo selezionabile (pagine originali)**, attiva di default. Con «Salva in PDF…» le pagine vengono copiate così come sono (con PDFium) in un nuovo PDF: il testo resta **selezionabile e ricercabile**, i font e le immagini originali restano intatti e il file è molto più leggero di un PDF immagine.
+- Vengono rispettati intervallo pagine (compreso **Escludi**), ordine delle pagine e copie; il PDF con testo è un foglio per pagina, senza riduzioni o ritocchi.
+- Togliendo la spunta (o con più pagine per foglio, poster attivo, scala personalizzata o colore/luminosità/contrasto) il PDF viene salvato come immagine identica alla stampa, come nella versione 3.6; la finestra spiega quale dei due modi viene usato.
+- Versione del programma portata alla 3.7.
+
 ## PDF Reader CP 3.6
 Programma opensource progettato da Peppe CP con l'aiuto della IA.
 

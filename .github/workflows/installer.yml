@@ -8,16 +8,16 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Tag della release a cui allegare l'installer (es. 3.6). Se la release esiste viene aggiornata, senza cambiare numero di versione. Lascia vuoto per non allegare."
+        description: "Tag della release a cui allegare l'installer (es. 3.7). Se la release esiste viene aggiornata, senza cambiare numero di versione. Lascia vuoto per non allegare."
         required: false
-        default: "3.6"
+        default: "3.7"
 
 permissions:
   contents: write
 
 env:
   PDFIUM_URL: https://github.com/bblanchon/pdfium-binaries/releases/latest/download/pdfium-win-x64.tgz
-  APP_VER: "3.6"
+  APP_VER: "3.7"
 
 jobs:
   build:

@@ -1,4 +1,4 @@
-// PDF Reader CP 3.6 - Programma opensource progettato da Peppe CP con l'aiuto della IA.
+// PDF Reader CP 3.7 - Programma opensource progettato da Peppe CP con l'aiuto della IA.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use eframe::egui::{self, Button, Color32, RichText, Vec2};
 use pdfium_render::prelude::*;
@@ -13,7 +13,7 @@ const A4: (f32, f32) = (595.0, 842.0); // punti (1/72")
 const ICON: &[u8] = include_bytes!("../assets/icon.png");
 const DONATE_URL: &str = "https://paypal.me/PeppeCP";
 const GITHUB_URL: &str = "https://github.com/gsepp86/Pdf-Reader-CP";
-const VERSION: &str = "3.6";
+const VERSION: &str = "3.7";
 const NUPS: [u32; 6] = [1, 2, 4, 6, 9, 16]; // pagine per foglio
 
 // ---------- impostazioni di stampa (salvate: servono a "Stampa subito") ----------
@@ -56,10 +56,10 @@ impl PrintPrefs {
 
 #[derive(Serialize, Deserialize, Clone, PartialEq)]
 #[serde(default)]
-struct Settings { printer: String, copies: u32, collate: bool, sel: PageSel, custom: String, except: String, scale: ScaleMode, pct: u32, shift_x: f32, shift_y: f32, rotate: bool, center: bool, nup: u32, poster: u32, poster_overlap: u32, border: bool, color: ColorMode, bright: i32, contrast: i32, drv_printer: String, drv_mode: String, background: bool, start_max: bool, start_pan: bool, fit_page: bool, ask_copies: bool, start_mode: StartMode, reset_std: bool, use_driver_defaults: bool, view: PageView, thumb_on: bool, facing: bool, lang: Lang, mine: PrintPrefs }
+struct Settings { printer: String, copies: u32, collate: bool, sel: PageSel, custom: String, except: String, pdf_text: bool, scale: ScaleMode, pct: u32, shift_x: f32, shift_y: f32, rotate: bool, center: bool, nup: u32, poster: u32, poster_overlap: u32, border: bool, color: ColorMode, bright: i32, contrast: i32, drv_printer: String, drv_mode: String, background: bool, start_max: bool, start_pan: bool, fit_page: bool, ask_copies: bool, start_mode: StartMode, reset_std: bool, use_driver_defaults: bool, view: PageView, thumb_on: bool, facing: bool, lang: Lang, mine: PrintPrefs }
 impl Default for Settings {
     fn default() -> Self {
-        Self { printer: String::new(), copies: 1, collate: true, sel: PageSel::All, custom: "1-".into(), except: String::new(), scale: ScaleMode::Fit, pct: 100, shift_x: 0.0, shift_y: 0.0, rotate: true, center: true, nup: 1, poster: 0, poster_overlap: 0, border: true, color: ColorMode::Color, bright: 0, contrast: 0, drv_printer: String::new(), drv_mode: String::new(), background: false, start_max: true, start_pan: false, fit_page: false, ask_copies: true, start_mode: StartMode::Last, reset_std: true, use_driver_defaults: true, view: PageView::Thumbs, thumb_on: true, facing: false, lang: Lang::It, mine: PrintPrefs::default() }
+        Self { printer: String::new(), copies: 1, collate: true, sel: PageSel::All, custom: "1-".into(), except: String::new(), pdf_text: true, scale: ScaleMode::Fit, pct: 100, shift_x: 0.0, shift_y: 0.0, rotate: true, center: true, nup: 1, poster: 0, poster_overlap: 0, border: true, color: ColorMode::Color, bright: 0, contrast: 0, drv_printer: String::new(), drv_mode: String::new(), background: false, start_max: true, start_pan: false, fit_page: false, ask_copies: true, start_mode: StartMode::Last, reset_std: true, use_driver_defaults: true, view: PageView::Thumbs, thumb_on: true, facing: false, lang: Lang::It, mine: PrintPrefs::default() }
     }
 }
 impl Settings {
@@ -1022,7 +1022,41 @@ impl App {
         let total: usize = ids.iter().filter_map(|id| self.docs.iter().find(|d| d.id == *id))
             .map(|d| sheets_for(&st, d.id, &pages_for(&st, d.cur, d.sizes.len())).len() * c).sum();
         if total == 0 { err("Nessuna pagina da salvare con l'intervallo scelto"); return; }
+        // testo selezionabile: le pagine originali vengono copiate nel nuovo PDF (nessuna rasterizzazione)
+        if st.pdf_text && st.nup == 1 && st.poster < 2 {
+            match self.save_pdf_vector(idx, &st, &path) {
+                Ok(np) => {
+                    let nome = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                    self.toast(format!("PDF salvato con testo selezionabile: {nome} ({np} pagine)"));
+                }
+                Err(e) => err(&e),
+            }
+            return;
+        }
         self.task.push(PrintTask { ids, items: vec![], group: false, st, di: 0, job: None, sheets: vec![], order: vec![], pos: 0, area: (self.paper.0, self.paper.1, 300.0), last: None, total, done: 0, cancel: false, start: Instant::now(), pdf: Some(path), pdf_pages: vec![], jpgs: HashMap::new() });
+    }
+
+    /// Salva in PDF copiando le pagine originali: testo selezionabile e ricercabile, file leggero.
+    /// Rispetta intervallo, esclusioni, ordine e copie; le pagine restano come sono (niente scala o ritocchi).
+    fn save_pdf_vector(&self, idx: &[usize], st: &Settings, path: &std::path::Path) -> Result<usize, String> {
+        let mut dest = self.pdfium.create_new_pdf().map_err(|e| format!("Creazione del PDF non riuscita: {e}"))?;
+        let c = st.copies.max(1) as usize;
+        let mut jobs: Vec<(&Doc, usize)> = Vec::new(); // (documento, pagina)
+        for &i in idx {
+            let Some(d) = self.docs.get(i) else { continue };
+            let pages = pages_for(st, d.cur, d.sizes.len());
+            if pages.is_empty() { continue; }
+            if st.collate { for _ in 0..c { for &p in &pages { jobs.push((d, p)); } } }
+            else { for &p in &pages { for _ in 0..c { jobs.push((d, p)); } } }
+        }
+        if jobs.is_empty() { return Err("Nessuna pagina da salvare con l'intervallo scelto".into()); }
+        for (d, p) in &jobs {
+            let at = dest.pages().len();
+            dest.pages_mut().copy_page_range_from_document(&d.pdf, *p as u16..=*p as u16, at)
+                .map_err(|e| format!("Copia della pagina non riuscita: {e}"))?;
+        }
+        dest.save_to_file(path).map_err(|e| format!("Non riesco a scrivere «{}»: {e}", path.display()))?;
+        Ok(jobs.len())
     }
 
     /// STAMPA A GRUPPO: le pagine scelte (anche da file diversi) vanno in un unico lavoro e vengono impaginate
@@ -1650,6 +1684,18 @@ impl App {
                                 .on_hover_text("Riporta a zero il cursore Scuro-Chiaro e il cursore Contrasto").clicked() {
                                 self.draft.bright = 0; self.draft.contrast = 0;
                             }
+                        });
+                        ui.group(|ui| {
+                            ui.label(RichText::new("Salva in PDF").strong().color(ACCENT));
+                            ui.checkbox(&mut self.draft.pdf_text, "Testo selezionabile (pagine originali)")
+                                .on_hover_text("Il PDF salvato copia le pagine originali così come sono: il testo resta selezionabile e ricercabile e il file è più leggero. Togliendo la spunta il PDF è un'immagine identica alla stampa.");
+                            ui.label(RichText::new(if self.draft.nup > 1 || self.draft.poster >= 2 {
+                                "Con più pagine per foglio o con il poster attivo il PDF viene salvato come immagine."
+                            } else if self.draft.pdf_text {
+                                "Le pagine vengono copiate come sono: scala, spostamento, rotazione e luminosità/contrasto non si applicano al PDF."
+                            } else {
+                                "Il PDF immagine usa tutte le impostazioni della stampa (scala, colore, luminosità e contrasto)."
+                            }).weak().small());
                         });
                         ui.label(RichText::new("Le impostazioni vengono ricordate per «Stampa subito»; «Salva in PDF…» usa le stesse impostazioni.").weak());
                     });
