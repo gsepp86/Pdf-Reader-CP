@@ -1,5 +1,13 @@
 # Novità
 
+## PDF Reader CP 3.8
+Programma opensource progettato da Peppe CP con l'aiuto della IA.
+
+### Novità
+- **Corretto l'avvio ingrandito**: selezionando **Avvia sempre ingrandita** in *Impostazioni > Generale*, la finestra ora si apre già ingrandita fin dal primo istante, senza che venga prima mostrata ridotta e poi allargata.
+- La finestra non ripristina più una dimensione salvata da una sessione precedente che poteva ignorare l'opzione di avvio ingrandito.
+- Versione del programma portata alla 3.8.
+
 ## PDF Reader CP 3.7
 Programma opensource progettato da Peppe CP con l'aiuto della IA.
 

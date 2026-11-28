@@ -1,4 +1,4 @@
-// PDF Reader CP 3.7 - Programma opensource progettato da Peppe CP con l'aiuto della IA.
+// PDF Reader CP 3.8 - Programma opensource progettato da Peppe CP con l'aiuto della IA.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use eframe::egui::{self, Button, Color32, RichText, Vec2};
 use pdfium_render::prelude::*;
@@ -13,7 +13,7 @@ const A4: (f32, f32) = (595.0, 842.0); // punti (1/72")
 const ICON: &[u8] = include_bytes!("../assets/icon.png");
 const DONATE_URL: &str = "https://paypal.me/PeppeCP";
 const GITHUB_URL: &str = "https://github.com/gsepp86/Pdf-Reader-CP";
-const VERSION: &str = "3.7";
+const VERSION: &str = "3.8";
 const NUPS: [u32; 6] = [1, 2, 4, 6, 9, 16]; // pagine per foglio
 
 // ---------- impostazioni di stampa (salvate: servono a "Stampa subito") ----------
@@ -1873,7 +1873,14 @@ fn mi(ui: &mut egui::Ui, text: &str, shortcut: &str, en: bool) -> bool {
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _f: &mut eframe::Frame) {
         let before = self.st.clone();
-        if !self.started { self.started = true; if self.st.start_max && !self.st.background { ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true)); } } // si apre sempre ingrandita
+        if !self.started {
+            self.started = true;
+            // La finestra nasce gia' ingrandita (with_maximized): qui si interviene solo se il sistema
+            // l'ha aperta ridotta, cosi' non si vede alcun ridimensionamento all'avvio.
+            if self.st.start_max && !self.st.background && ctx.input(|i| i.viewport().maximized == Some(false)) {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true));
+            }
+        }
         // PDF inviati da un secondo avvio del programma: si aprono qui, in nuove schede
         let msgs: Vec<Ipc> = self.ipc.as_ref().map(|r| r.try_iter().collect::<Vec<Ipc>>()).unwrap_or_default();
         if !msgs.is_empty() && !self.st.background { // in secondo piano: i file si aprono senza portare la finestra davanti
@@ -2377,8 +2384,22 @@ fn main() -> eframe::Result<()> {
     let listener = match single_instance(&args) { Ok(l) => l, Err(()) => return Ok(()) };
     let cfg0 = Settings::load();
     let icon = eframe::icon_data::from_png_bytes(ICON).expect("icona");
+    // Finestra ingrandita fin dall'apertura: su Windows with_inner_size insieme a with_maximized fa
+    // aprire la finestra ridotta (bug di eframe), quindi la dimensione iniziale si imposta solo quando
+    // NON deve partire ingrandita.
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_min_inner_size([800.0, 500.0])
+        .with_maximized(cfg0.start_max)
+        .with_active(!cfg0.background)
+        .with_decorations(false)
+        .with_icon(icon)
+        .with_title("PDF Reader CP");
+    if !cfg0.start_max { viewport = viewport.with_inner_size([1200.0, 760.0]); }
     let opts = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([1200.0, 760.0]).with_min_inner_size([800.0, 500.0]).with_maximized(cfg0.start_max).with_active(!cfg0.background).with_decorations(false).with_icon(icon).with_title("PDF Reader CP"),
+        viewport,
+        // se eframe ripristina la dimensione salvata ignora with_maximized: la finestra deve sempre
+        // rispettare la scelta "Avvia sempre ingrandita".
+        persist_window: false,
         ..Default::default()
     };
     eframe::run_native("PDF Reader CP", opts, Box::new(move |cc| Ok(Box::new(App::new(cc, listener, args)))))

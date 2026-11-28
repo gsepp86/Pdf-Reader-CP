@@ -1,4 +1,4 @@
-# PDF Reader CP 3.7
+# PDF Reader CP 3.8
 
 **Lettore PDF avanzato con gestione multi-scheda e strumenti professionali di stampa.**
 
@@ -183,6 +183,10 @@ Altri comandi sono disponibili direttamente nei menu e nelle barre degli strumen
 - Barra delle schede con scorrimento automatico quando necessario.
 - Interfaccia compatta e organizzata.
 - Finestra principale avviata ingrandita.
+
+## 🆕 Novità della versione 3.8
+- **Corretto l'avvio ingrandito**: con «Avvia sempre ingrandita» la finestra ora si apre già ingrandita fin dal primo istante, senza ridimensionamenti visibili, come i programmi compilati con altri linguaggi.
+- La finestra non ripristina più una dimensione salvata che poteva ignorare l'opzione di avvio ingrandito.
 
 ## 🆕 Novità della versione 3.7
 - Salvataggio in PDF con mantenimento del testo selezionabile e ricercabile.
