@@ -1,5 +1,14 @@
 # Novità
 
+## PDF Reader CP 3.6
+Programma opensource progettato da Peppe CP con l'aiuto della IA.
+
+### Novità
+- **Salva in PDF**: nella finestra **Stampa…** c'è il nuovo tasto **Salva in PDF…**. Invece di mandare il lavoro alla stampante, il programma chiede dove salvare il file e crea un PDF con gli stessi fogli dell'anteprima: stesse pagine (compreso **Escludi**), pagine per foglio, poster, scala, rotazione, colore, luminosità e contrasto, copie.
+- Non serve il driver **Microsoft Print to PDF** né una stampante virtuale (funziona anche senza stampanti installate): il PDF viene scritto direttamente dal programma, a 300 dpi, ed è pronto da archiviare, inviare o stampare in un secondo momento.
+- Durante il salvataggio compare l'avanzamento in basso a destra (con **Annulla**) e alla fine un messaggio con il nome del file creato.
+- Versione del programma portata alla 3.6.
+
 ## PDF Reader CP 3.5
 Programma opensource progettato da Peppe CP con l'aiuto della IA.
 

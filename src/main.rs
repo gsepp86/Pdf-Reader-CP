@@ -1,4 +1,4 @@
-// PDF Reader CP 3.5 - Programma opensource progettato da Peppe CP con l'aiuto della IA.
+// PDF Reader CP 3.6 - Programma opensource progettato da Peppe CP con l'aiuto della IA.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use eframe::egui::{self, Button, Color32, RichText, Vec2};
 use pdfium_render::prelude::*;
@@ -13,7 +13,7 @@ const A4: (f32, f32) = (595.0, 842.0); // punti (1/72")
 const ICON: &[u8] = include_bytes!("../assets/icon.png");
 const DONATE_URL: &str = "https://paypal.me/PeppeCP";
 const GITHUB_URL: &str = "https://github.com/gsepp86/Pdf-Reader-CP";
-const VERSION: &str = "3.5";
+const VERSION: &str = "3.6";
 const NUPS: [u32; 6] = [1, 2, 4, 6, 9, 16]; // pagine per foglio
 
 // ---------- impostazioni di stampa (salvate: servono a "Stampa subito") ----------
@@ -377,6 +377,59 @@ fn tone(buf: &mut [u8], st: &Settings) {
     }
 }
 
+// ---------- salvataggio in PDF ----------
+/// Un foglio del PDF da salvare: immagine JPEG del foglio e dimensione della pagina in punti.
+struct PdfPage { jpeg: Vec<u8>, w: u32, h: u32, pw: f32, ph: f32 }
+
+/// Converte un foglio RGBA in JPEG (RGB) per il file PDF.
+fn jpeg_rgb(rgba: &[u8], w: usize, h: usize) -> Result<Vec<u8>, String> {
+    if w == 0 || h == 0 || rgba.len() < w * h * 4 { return Err("Foglio non valido per il PDF".into()); }
+    let mut rgb = Vec::with_capacity(w * h * 3);
+    for p in rgba.chunks_exact(4) { rgb.extend_from_slice(&p[..3]); }
+    let mut out = Vec::new();
+    let mut enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 92);
+    enc.encode(&rgb, w as u32, h as u32, image::ExtendedColorType::Rgb8).map_err(|e| format!("Conversione dell'immagine non riuscita: {e}"))?;
+    Ok(out)
+}
+
+/// Scrive un oggetto PDF (con eventuale stream) e ne ricorda l'offset per la tabella xref.
+fn pdf_obj(out: &mut Vec<u8>, off: &mut [usize], id: usize, dict: &str, stream: Option<&[u8]>) {
+    off[id] = out.len();
+    out.extend_from_slice(format!("{id} 0 obj\n{dict}\n").as_bytes());
+    if let Some(s) = stream {
+        out.extend_from_slice(b"stream\n");
+        out.extend_from_slice(s);
+        out.extend_from_slice(b"\nendstream\n");
+    }
+    out.extend_from_slice(b"endobj\n");
+}
+
+/// Costruisce il file PDF: una pagina per ogni foglio, con l'immagine JPEG che riempie la pagina.
+/// Non serve nessun driver o stampante virtuale: il PDF viene scritto direttamente dal programma.
+fn build_pdf(pages: &[PdfPage]) -> Vec<u8> {
+    let n = pages.len();
+    let mut out: Vec<u8> = Vec::new();
+    out.extend_from_slice(b"%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+    let mut off = vec![0usize; 2 + 3 * n + 1]; // off[numero oggetto] = posizione nel file
+    let kids: Vec<String> = (0..n).map(|i| format!("{} 0 R", 3 + 2 * i)).collect();
+    pdf_obj(&mut out, &mut off, 1, "<< /Type /Catalog /Pages 2 0 R >>", None);
+    pdf_obj(&mut out, &mut off, 2, &format!("<< /Type /Pages /Kids [{}] /Count {n} >>", kids.join(" ")), None);
+    for (i, p) in pages.iter().enumerate() {
+        let (pg, ct, im) = (3 + 2 * i, 4 + 2 * i, 3 + 2 * n + i);
+        let (pw, ph) = (p.pw.max(1.0), p.ph.max(1.0));
+        pdf_obj(&mut out, &mut off, pg, &format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {pw:.2} {ph:.2}] /Resources << /XObject << /Im0 {im} 0 R >> >> /Contents {ct} 0 R >>"), None);
+        let content = format!("q {pw:.2} 0 0 {ph:.2} 0 0 cm /Im0 Do Q");
+        pdf_obj(&mut out, &mut off, ct, &format!("<< /Length {} >>", content.len()), Some(content.as_bytes()));
+        let dict = format!("<< /Type /XObject /Subtype /Image /Width {} /Height {} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {} >>", p.w, p.h, p.jpeg.len());
+        pdf_obj(&mut out, &mut off, im, &dict, Some(&p.jpeg));
+    }
+    let xref = out.len();
+    out.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", off.len()).as_bytes());
+    for o in off.iter().skip(1) { out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes()); }
+    out.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", off.len()).as_bytes());
+    out
+}
+
 /// Posizioni (indice di carattere) di tutte le occorrenze di `q` in `t`.
 fn find_all(t: &[char], q: &[char]) -> Vec<usize> {
     let mut v = vec![];
@@ -617,6 +670,7 @@ struct PrintTask {
     ids: Vec<u64>, items: Vec<(u64, usize)>, group: bool, st: Settings, di: usize, job: Option<spool::Job>,
     sheets: Vec<Sheet>, order: Vec<usize>, pos: usize, area: (f32, f32, f32),
     last: Option<(usize, usize, usize, Vec<u8>)>, total: usize, done: usize, cancel: bool, start: Instant,
+    pdf: Option<PathBuf>, pdf_pages: Vec<PdfPage>, jpgs: HashMap<usize, Vec<u8>>, // salvataggio in PDF invece della stampa
 }
 
 /// Richiesta di password per un PDF protetto.
@@ -943,7 +997,32 @@ impl App {
         let total: usize = ids.iter().filter_map(|id| self.docs.iter().find(|d| d.id == *id))
             .map(|d| sheets_for(&st, d.id, &pages_for(&st, d.cur, d.sizes.len())).len() * c).sum();
         if total == 0 { err("Nessuna pagina da stampare con l'intervallo scelto"); return; }
-        self.task.push(PrintTask { ids, items: vec![], group: false, st, di: 0, job: None, sheets: vec![], order: vec![], pos: 0, area: (595.0, 842.0, 72.0), last: None, total, done: 0, cancel: false, start: Instant::now() + Duration::from_secs(2) });
+        self.task.push(PrintTask { ids, items: vec![], group: false, st, di: 0, job: None, sheets: vec![], order: vec![], pos: 0, area: (595.0, 842.0, 72.0), last: None, total, done: 0, cancel: false, start: Instant::now() + Duration::from_secs(2), pdf: None, pdf_pages: vec![], jpgs: HashMap::new() });
+    }
+
+    /// SALVA IN PDF: compone gli stessi fogli della stampa (pagine, esclusioni, scala, colore, copie) e li
+    /// scrive in un file PDF scelto dall'utente, senza inviare niente alla stampante e senza driver virtuali.
+    fn save_pdf(&mut self, idx: &[usize], all_pages: bool) {
+        let mut st = self.st.clone();
+        if all_pages { st.sel = PageSel::All; }
+        let ids: Vec<u64> = idx.iter().filter_map(|&i| self.docs.get(i).map(|d| d.id)).collect();
+        if ids.is_empty() { return; }
+        let (mut nome, mut dir) = ("PDF Reader CP".to_string(), None);
+        if let Some(d) = idx.first().and_then(|&i| self.docs.get(i)) {
+            nome = if all_pages { "PDF Reader CP - tutte le schede".to_string() } else {
+                format!("{} (stampa)", d.path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| d.name.clone()))
+            };
+            dir = d.path.parent().map(|p| p.to_path_buf());
+        }
+        let mut dlg = rfd::FileDialog::new().set_title("Salva in PDF").set_file_name(format!("{nome}.pdf")).add_filter("PDF", &["pdf"]);
+        if let Some(d) = dir { dlg = dlg.set_directory(d); }
+        let Some(mut path) = dlg.save_file() else { return; };
+        if path.extension().map(|e| e.to_string_lossy().to_lowercase()) != Some("pdf".to_string()) { path.set_extension("pdf"); }
+        let c = st.copies.max(1) as usize;
+        let total: usize = ids.iter().filter_map(|id| self.docs.iter().find(|d| d.id == *id))
+            .map(|d| sheets_for(&st, d.id, &pages_for(&st, d.cur, d.sizes.len())).len() * c).sum();
+        if total == 0 { err("Nessuna pagina da salvare con l'intervallo scelto"); return; }
+        self.task.push(PrintTask { ids, items: vec![], group: false, st, di: 0, job: None, sheets: vec![], order: vec![], pos: 0, area: (self.paper.0, self.paper.1, 300.0), last: None, total, done: 0, cancel: false, start: Instant::now(), pdf: Some(path), pdf_pages: vec![], jpgs: HashMap::new() });
     }
 
     /// STAMPA A GRUPPO: le pagine scelte (anche da file diversi) vanno in un unico lavoro e vengono impaginate
@@ -955,7 +1034,7 @@ impl App {
         let sheets = sheets_for_items(&st, &items);
         if sheets.is_empty() { return; }
         let total = sheets.len() * st.copies.max(1) as usize;
-        self.task.push(PrintTask { ids: vec![], items, group: true, st, di: 0, job: None, sheets: vec![], order: vec![], pos: 0, area: (595.0, 842.0, 72.0), last: None, total, done: 0, cancel: false, start: Instant::now() + Duration::from_secs(2) });
+        self.task.push(PrintTask { ids: vec![], items, group: true, st, di: 0, job: None, sheets: vec![], order: vec![], pos: 0, area: (595.0, 842.0, 72.0), last: None, total, done: 0, cancel: false, start: Instant::now() + Duration::from_secs(2), pdf: None, pdf_pages: vec![], jpgs: HashMap::new() });
     }
 
     /// Elenco delle pagine scelte per la stampa a gruppo (documento + pagina, nell'ordine delle schede).
@@ -1008,13 +1087,27 @@ impl App {
         go
     }
 
-    /// Compone e invia un foglio del lavoro (con cache dell'ultimo foglio reso).
+    /// Compone un foglio del lavoro (con cache dell'ultimo foglio reso) e lo invia alla stampante oppure lo
+    /// aggiunge al PDF che si sta salvando.
     fn send_sheet(&self, t: &mut PrintTask, s: usize) -> Result<(), String> {
         if t.last.as_ref().map(|l| l.0) != Some(s) {
             let (aw, ah, _) = t.area;
             let (w, h, mut b) = compose(&self.pdfium, &self.docs, &t.sheets[s].items, (aw, ah), &t.st, 300.0 / 72.0, true, t.sheets[s].tile).ok_or("Rendering della pagina non riuscito")?;
-            for q in b.chunks_exact_mut(4) { q.swap(0, 2); } // RGBA -> BGRA per GDI
+            if t.pdf.is_none() { for q in b.chunks_exact_mut(4) { q.swap(0, 2); } } // RGBA -> BGRA per GDI
             t.last = Some((s, w, h, b));
+        }
+        if t.pdf.is_some() { // salvataggio in PDF: ogni foglio diventa una pagina del file
+            let jpeg = match t.jpgs.get(&s) {
+                Some(j) => j.clone(),
+                None => {
+                    let Some(l) = t.last.as_ref() else { return Ok(()) };
+                    let j = jpeg_rgb(&l.3, l.1, l.2)?;
+                    t.jpgs.insert(s, j.clone()); j
+                }
+            };
+            let (w, h) = t.last.as_ref().map(|l| (l.1, l.2)).unwrap_or((1, 1));
+            t.pdf_pages.push(PdfPage { jpeg, w: w as u32, h: h as u32, pw: t.area.0, ph: t.area.1 });
+            return Ok(());
         }
         if let (Some(l), Some(job)) = (t.last.as_ref(), t.job.as_ref()) {
             let (aw, ah, dpi) = t.area;
@@ -1035,7 +1128,7 @@ impl App {
         for mut t in running.drain(..) {
             if t.cancel {
                 if let Some(j) = t.job.as_mut() { j.abort(); }
-                self.toast("Stampa annullata".into());
+                self.toast(if t.pdf.is_some() { "Salvataggio in PDF annullato".into() } else { "Stampa annullata".into() });
                 continue;
             }
             if now < t.start { // attesa di 2 secondi prima di iniziare: si puo' continuare a lavorare nel frattempo
@@ -1046,9 +1139,14 @@ impl App {
             match self.advance(&mut t) {
                 Ok(true) => kept.push(t),
                 Ok(false) => {
-                    let p = t.st.printer.clone();
-                    let cosa = if t.group { format!("{} fogli in coda", t.sheets.len()) } else { format!("{} schede in coda", t.ids.len()) };
-                    self.toast(format!("Lavoro inviato a «{p}» ({cosa})"));
+                    if let Some(p) = t.pdf.as_ref() {
+                        let nome = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                        self.toast(format!("PDF salvato: {nome}"));
+                    } else {
+                        let p = t.st.printer.clone();
+                        let cosa = if t.group { format!("{} fogli in coda", t.sheets.len()) } else { format!("{} schede in coda", t.ids.len()) };
+                        self.toast(format!("Lavoro inviato a «{p}» ({cosa})"));
+                    }
                 }
                 Err(e) => { if let Some(j) = t.job.as_mut() { j.abort(); } err(&e); }
             }
@@ -1061,6 +1159,7 @@ impl App {
 
     /// Esegue un'unita' di lavoro: apre il lavoro di una scheda, oppure invia un foglio, oppure chiude il lavoro (che va in coda).
     fn advance(&self, t: &mut PrintTask) -> Result<bool, String> {
+        if t.pdf.is_some() { return self.advance_pdf(t); } // salvataggio in PDF: un solo file con tutti i fogli
         if t.group { // stampa a gruppo: un solo lavoro con le pagine scelte da piu' file
             if t.job.is_none() {
                 if t.pos >= t.order.len() && t.pos > 0 { return Ok(false); }
@@ -1106,6 +1205,34 @@ impl App {
         }
         t.job = None; // chiude il lavoro: la scheda e' in coda nella stampante
         t.di += 1;
+        Ok(true)
+    }
+
+    /// Un passo del salvataggio in PDF: compone un foglio per volta e alla fine scrive il file scelto,
+    /// con tutti i fogli (anche di schede diverse) in un unico documento.
+    fn advance_pdf(&self, t: &mut PrintTask) -> Result<bool, String> {
+        if t.sheets.is_empty() { // apre la scheda successiva
+            if t.di >= t.ids.len() {
+                let path = t.pdf.clone().ok_or("File di destinazione mancante")?;
+                if t.pdf_pages.is_empty() { return Err("Nessuna pagina da salvare".into()); }
+                std::fs::write(&path, build_pdf(&t.pdf_pages)).map_err(|e| format!("Non riesco a scrivere «{}»: {e}", path.display()))?;
+                return Ok(false);
+            }
+            let Some(d) = self.docs.iter().find(|d| d.id == t.ids[t.di]) else { t.di += 1; return Ok(true) }; // scheda chiusa nel frattempo
+            let pages = pages_for(&t.st, d.cur, d.sizes.len());
+            if pages.is_empty() { return Err(format!("Nessuna pagina da salvare in {}", d.name)); }
+            t.sheets = sheets_for(&t.st, d.id, &pages);
+            let (c, ns) = (t.st.copies.max(1) as usize, t.sheets.len());
+            t.order = if t.st.collate { (0..c).flat_map(|_| 0..ns).collect() } else { (0..ns).flat_map(|s| std::iter::repeat(s).take(c)).collect() };
+            t.pos = 0; t.last = None; t.jpgs.clear();
+            return Ok(true);
+        }
+        if t.pos < t.order.len() { // aggiunge un foglio al PDF
+            self.send_sheet(t, t.order[t.pos])?;
+            t.pos += 1; t.done += 1;
+            return Ok(true);
+        }
+        t.sheets.clear(); t.order.clear(); t.last = None; t.di += 1; // scheda finita: passa alla successiva
         Ok(true)
     }
 
@@ -1329,7 +1456,7 @@ impl App {
     }
 
     fn print_dialog(&mut self, ctx: &egui::Context, di: usize) {
-        let (mut open, mut go, mut cancel, mut drv, mut drv_reset) = (true, false, false, false, false);
+        let (mut open, mut go, mut cancel, mut drv, mut drv_reset, mut pdf_go) = (true, false, false, false, false, false);
         let n = self.docs[di].sizes.len();
         // cambiando stampante le selezioni ripartono dalle preferenze del driver (colore/b/n, orientamento, copie)
         if self.drv_key != self.draft.printer {
@@ -1524,7 +1651,7 @@ impl App {
                                 self.draft.bright = 0; self.draft.contrast = 0;
                             }
                         });
-                        ui.label(RichText::new("Le impostazioni vengono ricordate per «Stampa subito».").weak());
+                        ui.label(RichText::new("Le impostazioni vengono ricordate per «Stampa subito»; «Salva in PDF…» usa le stesse impostazioni.").weak());
                     });
                 });
                 ui.vertical(|ui| {
@@ -1580,6 +1707,8 @@ impl App {
             ui.separator();
             ui.horizontal(|ui| {
                 if ui.add(Button::new(RichText::new(if self.pa_mode { "STAMPA TUTTO" } else { "Stampa" }).size(17.0).strong().color(Color32::WHITE)).fill(ACCENT).min_size(Vec2::new(if self.pa_mode { 180.0 } else { 140.0 }, 40.0))).clicked() { go = true; }
+                if ui.add(Button::new(RichText::new("Salva in PDF…").size(17.0)).min_size(Vec2::new(160.0, 40.0)))
+                    .on_hover_text("Crea un file PDF con gli stessi fogli della stampa (pagine, esclusioni, scala, colore, copie) invece di inviare il lavoro alla stampante").clicked() { pdf_go = true; }
                 if ui.add(Button::new(RichText::new("Annulla").size(17.0)).min_size(Vec2::new(115.0, 40.0))).clicked() { cancel = true; }
             });
         });
@@ -1603,6 +1732,11 @@ impl App {
                 if self.pa_mode { self.pa_mode = false; let all: Vec<usize> = (0..self.docs.len()).collect(); self.print_docs(&all, true); }
                 else { self.print_docs(&[di], false); }
             }
+        }
+        if pdf_go {
+            self.st = self.draft.clone(); self.st.save(); self.show_print = false;
+            if self.pa_mode { self.pa_mode = false; let all: Vec<usize> = (0..self.docs.len()).collect(); self.save_pdf(&all, true); }
+            else { self.save_pdf(&[di], false); }
         }
         if cancel || !open { self.show_print = false; self.pa_mode = false; }
     }
@@ -2059,12 +2193,13 @@ impl eframe::App for App {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     for (k, t) in self.task.iter().enumerate() {
                         let testo = if now < t.start { "Stampa in avvio…".to_string() }
+                            else if t.pdf.is_some() { format!("Creazione del PDF…  {}/{} fogli", t.done.min(t.total), t.total) }
                             else if t.group { format!("Invio alla stampante…  {}/{} fogli · stampa a gruppo", t.done.min(t.total), t.total) }
                             else { format!("Invio alla stampante…  {}/{} fogli · scheda {}/{}", t.done.min(t.total), t.total, (t.di + 1).min(t.ids.len()), t.ids.len()) };
                         ui.horizontal(|ui| {
                             ui.add(egui::Spinner::new().size(16.0));
                             ui.label(RichText::new(testo).small());
-                            if ui.small_button("Annulla").on_hover_text("Annulla questa stampa").clicked() { cancel_print.push(k); }
+                            if ui.small_button("Annulla").on_hover_text(if t.pdf.is_some() { "Annulla il salvataggio in PDF" } else { "Annulla questa stampa" }).clicked() { cancel_print.push(k); }
                         });
                     }
                 });

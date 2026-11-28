@@ -1,7 +1,7 @@
-# PDF Reader CP 3.5
+# PDF Reader CP 3.6
 Programma opensource progettato da Peppe CP con l'aiuto della IA.
 
-In questa nuova build è stato aggiunto il modo **Escludi** nella stampa (tutte le pagine tranne quelle scelte, per esempio tranne la 3 e la 4) e un tasto che azzera luminosità e contrasto; dall'edizione 3.4 c'è il supporto in inglese (italiano e inglese) e la possibilità di spostare la pagina nella stampa con proporzione personalizzata.
+In questa nuova build la finestra di stampa ha il tasto **Salva in PDF…**: crea un file PDF con gli stessi fogli invece di stampare, senza bisogno di una stampante né del driver Microsoft Print to PDF. Dall'edizione 3.5 ci sono il modo **Escludi** (tutte le pagine tranne quelle scelte) e il tasto che azzera luminosità e contrasto; dalla 3.4 il supporto in inglese e lo spostamento della pagina con proporzione personalizzata.
 
 ## Se vuoi contribuire al mio lavoro ti lascio in basso il pulsante per contribuire anche con una piccola donazione simbolica visto il tempo che ti farò risparmiare per stampare grossi quantitativi di pdf ;-)
 
@@ -11,7 +11,7 @@ Lettore PDF a schede in Rust (egui + PDFium): una sola barra in alto con schede 
 
 ## Creare l'installer per Windows
 **Metodo 1 - sul tuo PC (Windows 10/11 x64):** installa Rust (https://rustup.rs), poi doppio clic su `build.bat`.
-Scarica da solo pdfium.dll e Inno Setup e produce `dist\PDFReaderCP_Setup_3.5.exe`.
+Scarica da solo pdfium.dll e Inno Setup e produce `dist\PDFReaderCP_Setup_3.6.exe`.
 
 **Metodo 2 - senza installare nulla:** carica la cartella su GitHub, poi Actions > "Crea installer" > Run workflow.
 L'installer si scarica dagli "Artifacts" a fine lavoro; se nel campo `release_tag` scrivi il nome di un tag (per esempio `3.3`)
@@ -22,6 +22,7 @@ viene anche allegato alla release di quel tag. Il workflow parte da solo a ogni 
 - Menu **File**: Apri, Chiudi scheda / tutte, Stampa…, Stampa subito, STAMPA TUTTO, Stampante, Pagine per foglio, **Visualizzazione pagine** (mini anteprime / pagine affiancate), Schermo intero, **Info**, Esci.
 - **Stampa…** (Ctrl+P): anteprima dettagliata (1, 2, 4, 6, 9, 16 pagine per foglio), copie, fascicola, intervallo, scala, rotazione, centratura, colore con luminosità e contrasto.
 - **Stampa subito** (Ctrl+Maiusc+P): scheda corrente con le ultime impostazioni, senza anteprima.
+- **Salva in PDF…** (nella finestra **Stampa…**): salva il lavoro in un file PDF invece di stamparlo, con le stesse impostazioni dell'anteprima (pagine, **Escludi**, pagine per foglio, poster, scala, colore, luminosità e contrasto, copie). Non serve il driver *Microsoft Print to PDF* né una stampante virtuale: il PDF viene scritto direttamente dal programma a 300 dpi e si può aprire, archiviare o stampare quando vuoi; durante il salvataggio compare l'avanzamento con **Annulla**.
 - **STAMPA TUTTO**: tutte le schede aperte, ognuna per intero, in sequenza, con un solo messaggio di conferma. La finestra è più grande e mostra subito **schede, pagine totali, fogli per copia, copie e totale fogli da stampare**.
 - **Stampa a gruppo**: si trova nella finestra **STAMPA TUTTO** (sezione "Stampa a gruppo"); togliendo la spunta a **Fascicola** nella finestra di stampa i fogli escono gia' raggruppati. Si scelgono per ogni scheda le pagine da stampare (es. `1` nella prima, `3` nella seconda) e si preme **STAMPA A GRUPPO**: le pagine di file diversi finiscono nello stesso lavoro e, con 2 pagine per foglio (**AFFIANCA 2 PAGINE**), anche sullo stesso foglio.
 - **Preferenze del driver**: scegliendo la stampante, colore (colori/bianco e nero), carta e orientamento seguono le preferenze predefinite del driver; nella finestra compare il riepilogo (es. BIANCO E NERO · FRONTE/RETRO).
