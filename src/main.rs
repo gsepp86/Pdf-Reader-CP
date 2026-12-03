@@ -13,7 +13,7 @@ const A4: (f32, f32) = (595.0, 842.0); // punti (1/72")
 const ICON: &[u8] = include_bytes!("../assets/icon.png");
 const DONATE_URL: &str = "https://paypal.me/PeppeCP";
 const GITHUB_URL: &str = "https://github.com/gsepp86/Pdf-Reader-CP";
-const VERSION: &str = "3.4";
+const VERSION: &str = "3.5";
 const NUPS: [u32; 6] = [1, 2, 4, 6, 9, 16]; // pagine per foglio
 
 // ---------- impostazioni di stampa (salvate: servono a "Stampa subito") ----------
@@ -594,7 +594,7 @@ struct Sel { doc: usize, page: usize, a: usize, b: usize }
 struct PrintTask {
     ids: Vec<u64>, items: Vec<(u64, usize)>, group: bool, st: Settings, di: usize, job: Option<spool::Job>,
     sheets: Vec<Sheet>, order: Vec<usize>, pos: usize, area: (f32, f32, f32),
-    last: Option<(usize, usize, usize, Vec<u8>)>, total: usize, done: usize, cancel: bool, start: Instant,
+    last: Option<(usize, usize, usize, Vec<u8>)>, total: usize, done: usize, cancel: bool, quick: bool, start: Instant,
 }
 
 /// Richiesta di password per un PDF protetto.
@@ -613,7 +613,7 @@ struct App {
     show_cfg: bool, cfg: Settings, cfg_tab: usize,
     show_pall: bool, pa_mode: bool,
     over_acc: f32, over_at: Instant, edge: (bool, bool), scroll_reset: Option<bool>, tabs_overflow: bool,
-    task: Vec<PrintTask>, tab_drag: Option<usize>, next_id: u64,
+    task: Vec<PrintTask>, tab_drag: Option<usize>, next_id: u64, quick_rect: egui::Rect,
     pwd_req: Option<PwdReq>, pwd_queue: Vec<PathBuf>,
     upd: Upd, upd_rx: Option<std::sync::mpsc::Receiver<Result<String, String>>>,
     drv_key: String, drv_info: Option<spool::DriverPrefs>,
@@ -651,7 +651,7 @@ impl App {
         detect_byte_order(pdfium);
         let start_pan = st.start_pan;
         let ipc = listener.map(|l| { let (tx, rx) = std::sync::mpsc::channel(); serve(l, tx, cc.egui_ctx.clone()); rx });
-        let mut app = App { pdfium, docs: vec![], tab: Tab::Home, draft: st.clone(), st, printers, show_print: false, prev: 0, pv: None, msg: String::new(), msg_at: None, logo, fs: false, show_info: false, scroll_tab: false, ipc, started: false, sel: None, paper: A4, paper_key: (String::new(), String::new()), pv_raw: None, pv_gen: 0, last_size: (0, 0), last_change: Instant::now(), pan: start_pan, search: String::new(), search_hit: None, search_focus: false, jump: false, show_cfg: false, cfg: Settings::default(), cfg_tab: 0, show_pall: false, pa_mode: false, over_acc: 0.0, over_at: Instant::now(), edge: (true, false), scroll_reset: None, tabs_overflow: false, task: vec![], tab_drag: None, next_id: 1, pwd_req: None, pwd_queue: vec![], upd: Upd::None, upd_rx: None, drv_key: String::new(), drv_info: None, grp_use: false, grp_pages: vec![], thumb_panel, facing, thumbs: HashMap::new() };
+        let mut app = App { pdfium, docs: vec![], tab: Tab::Home, draft: st.clone(), st, printers, show_print: false, prev: 0, pv: None, msg: String::new(), msg_at: None, logo, fs: false, show_info: false, scroll_tab: false, ipc, started: false, sel: None, paper: A4, paper_key: (String::new(), String::new()), pv_raw: None, pv_gen: 0, last_size: (0, 0), last_change: Instant::now(), pan: start_pan, search: String::new(), search_hit: None, search_focus: false, jump: false, show_cfg: false, cfg: Settings::default(), cfg_tab: 0, show_pall: false, pa_mode: false, over_acc: 0.0, over_at: Instant::now(), edge: (true, false), scroll_reset: None, tabs_overflow: false, task: vec![], tab_drag: None, next_id: 1, quick_rect: egui::Rect::NOTHING, pwd_req: None, pwd_queue: vec![], upd: Upd::None, upd_rx: None, drv_key: String::new(), drv_info: None, grp_use: false, grp_pages: vec![], thumb_panel, facing, thumbs: HashMap::new() };
         for a in init { app.open(a); }
         app
     }
@@ -910,8 +910,9 @@ impl App {
     }
 
     /// Avvia la stampa delle schede indicate (nell'ordine dato). `all_pages` = true: tutte le pagine di ogni scheda (STAMPA TUTTO).
-    /// La stampa parte da sola dopo 2 secondi, cosi' si puo' subito passare a un'altra scheda o avviare un'altra stampa.
-    fn print_docs(&mut self, idx: &[usize], all_pages: bool) {
+    /// Solo «Stampa subito» (`quick`) aspetta 2 secondi e mostra vicino al tasto un piccolo riepilogo con Annulla;
+    /// le altre stampe partono subito.
+    fn print_docs(&mut self, idx: &[usize], all_pages: bool, quick: bool) {
         if self.st.printer.is_empty() { err("Nessuna stampante selezionata"); return; }
         let mut st = self.st.clone();
         if all_pages { st.sel = PageSel::All; }
@@ -920,7 +921,7 @@ impl App {
         let c = st.copies.max(1) as usize;
         let total: usize = ids.iter().filter_map(|id| self.docs.iter().find(|d| d.id == *id))
             .map(|d| sheets_for(&st, d.id, &pages_for(&st, d.cur, d.sizes.len())).len() * c).sum();
-        self.task.push(PrintTask { ids, items: vec![], group: false, st, di: 0, job: None, sheets: vec![], order: vec![], pos: 0, area: (595.0, 842.0, 72.0), last: None, total, done: 0, cancel: false, start: Instant::now() + Duration::from_secs(2) });
+        self.task.push(PrintTask { ids, items: vec![], group: false, st, di: 0, job: None, sheets: vec![], order: vec![], pos: 0, area: (595.0, 842.0, 72.0), last: None, total, done: 0, cancel: false, quick, start: Instant::now() + if quick { Duration::from_secs(2) } else { Duration::ZERO } });
     }
 
     /// STAMPA A GRUPPO: le pagine scelte (anche da file diversi) vanno in un unico lavoro e vengono impaginate
@@ -932,7 +933,7 @@ impl App {
         let sheets = sheets_for_items(&st, &items);
         if sheets.is_empty() { return; }
         let total = sheets.len() * st.copies.max(1) as usize;
-        self.task.push(PrintTask { ids: vec![], items, group: true, st, di: 0, job: None, sheets: vec![], order: vec![], pos: 0, area: (595.0, 842.0, 72.0), last: None, total, done: 0, cancel: false, start: Instant::now() + Duration::from_secs(2) });
+        self.task.push(PrintTask { ids: vec![], items, group: true, st, di: 0, job: None, sheets: vec![], order: vec![], pos: 0, area: (595.0, 842.0, 72.0), last: None, total, done: 0, cancel: false, quick: false, start: Instant::now() });
     }
 
     /// Elenco delle pagine scelte per la stampa a gruppo (documento + pagina, nell'ordine delle schede).
@@ -1159,8 +1160,8 @@ impl App {
         });
         let all: Vec<usize> = (0..n).collect();
         if go_grp { self.show_pall = false; let items = self.group_items(); self.print_group(items); }
-        else if go { self.show_pall = false; self.print_docs(&all, true); }
-        else if one { self.show_pall = false; self.st.copies = 1; self.st.save(); self.print_docs(&all, true); }
+        else if go { self.show_pall = false; self.print_docs(&all, true, false); }
+        else if one { self.show_pall = false; self.st.copies = 1; self.st.save(); self.print_docs(&all, true, false); }
         else if change { // porta alle impostazioni di stampa: li' "STAMPA TUTTO" stampa tutte le schede con le nuove impostazioni
             self.show_pall = false;
             if !matches!(self.tab, Tab::Doc(_)) { self.tab = Tab::Doc(0); }
@@ -1183,7 +1184,7 @@ impl App {
     fn print_one(&mut self, di: usize) {
         let c = self.st.copies;
         if c > 1 && self.st.ask_copies && !confirm("Stampa", &format!("Sicuro di voler stampare {c} copie del file?\n\n{}", self.docs[di].name)) { return; }
-        self.print_docs(&[di], false);
+        self.print_docs(&[di], false, true);
     }
 
     /// Finestra Impostazioni: si modifica una copia e si applica/salva con "Salva".
@@ -1562,8 +1563,8 @@ impl App {
                 // risposta "No": resta aperta la finestra di stampa
             } else {
                 self.st = self.draft.clone(); self.st.save(); self.show_print = false;
-                if self.pa_mode { self.pa_mode = false; let all: Vec<usize> = (0..self.docs.len()).collect(); self.print_docs(&all, true); }
-                else { self.print_docs(&[di], false); }
+                if self.pa_mode { self.pa_mode = false; let all: Vec<usize> = (0..self.docs.len()).collect(); self.print_docs(&all, true, false); }
+                else { self.print_docs(&[di], false, false); }
             }
         }
         if cancel || !open { self.show_print = false; self.pa_mode = false; }
@@ -1573,10 +1574,14 @@ impl App {
 #[derive(Clone, Copy, PartialEq)]
 enum Ic { Preview, Quick, All, Min, Max, Close, Pan, Sel }
 
-fn icon_btn(ui: &mut egui::Ui, ic: Ic, tip: &str, enabled: bool) -> bool { icon_btn_a(ui, ic, tip, enabled, false) }
+fn icon_btn(ui: &mut egui::Ui, ic: Ic, tip: &str, enabled: bool) -> bool { icon_btn_a(ui, ic, tip, enabled, false).0 }
+
+/// Come `icon_btn_a`, ma restituisce anche il rettangolo del pulsante (serve per l'avviso vicino al tasto).
+fn icon_btn_rect(ui: &mut egui::Ui, ic: Ic, tip: &str, enabled: bool, active: bool) -> (bool, egui::Rect) { icon_btn_a(ui, ic, tip, enabled, active) }
 
 /// Pulsante-icona disegnato a mano (nessun font di icone necessario). `active` = strumento attivo (sfondo evidenziato).
-fn icon_btn_a(ui: &mut egui::Ui, ic: Ic, tip: &str, enabled: bool, active: bool) -> bool {
+/// Restituisce (cliccato, rettangolo).
+fn icon_btn_a(ui: &mut egui::Ui, ic: Ic, tip: &str, enabled: bool, active: bool) -> (bool, egui::Rect) {
     let (rect, resp) = ui.allocate_exact_size(Vec2::splat(30.0), if enabled { egui::Sense::click() } else { egui::Sense::hover() });
     let hov = enabled && resp.hovered();
     let p = ui.painter();
@@ -1617,7 +1622,7 @@ fn icon_btn_a(ui: &mut egui::Ui, ic: Ic, tip: &str, enabled: bool, active: bool)
             }
         }
     }
-    resp.on_hover_text(tip).clicked()
+    (resp.on_hover_text(tip).clicked(), rect)
 }
 
 /// Scheda con la "×" di chiusura integrata. Restituisce (risposta, chiusura_richiesta).
@@ -1666,6 +1671,7 @@ impl eframe::App for App {
         let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect());
         for p in dropped { self.open(p); }
         let (mut o, mut pd, mut q, mut all) = (false, false, false, false);
+        let mut quick_rect: Option<egui::Rect> = None;
         ctx.input_mut(|i| {
             o |= i.consume_key(egui::Modifiers::COMMAND, egui::Key::O);
             q |= i.consume_key(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, egui::Key::P);
@@ -1743,11 +1749,12 @@ impl eframe::App for App {
                         if icon_btn(ui, Ic::Min, "Riduci a icona", true) { ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true)); }
                         ui.separator();
                         all |= icon_btn(ui, Ic::All, &all_tip, has_docs);
-                        q |= icon_btn(ui, Ic::Quick, "Stampa subito: scheda corrente, ultime impostazioni (Ctrl+Maiusc+P)", cur_doc.is_some());
+                        let (qk, qr) = icon_btn_rect(ui, Ic::Quick, "Stampa subito: scheda corrente, ultime impostazioni (Ctrl+Maiusc+P)", cur_doc.is_some(), false);
+                        q |= qk; quick_rect = Some(qr);
                         pd |= icon_btn(ui, Ic::Preview, "Stampa… con anteprima (Ctrl+P)", cur_doc.is_some());
                         ui.separator();
-                        if icon_btn_a(ui, Ic::Pan, "Sposta la pagina con il mouse (H)", cur_doc.is_some(), self.pan) { self.pan = true; }
-                        if icon_btn_a(ui, Ic::Sel, "Seleziona testo (T)", cur_doc.is_some(), !self.pan) { self.pan = false; }
+                        if icon_btn_a(ui, Ic::Pan, "Sposta la pagina con il mouse (H)", cur_doc.is_some(), self.pan).0 { self.pan = true; }
+                        if icon_btn_a(ui, Ic::Sel, "Seleziona testo (T)", cur_doc.is_some(), !self.pan).0 { self.pan = false; }
                         let (_, drag) = ui.allocate_exact_size(Vec2::new(56.0, 28.0), egui::Sense::click_and_drag());
                         if drag.drag_started() { ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag); }
                         if drag.double_clicked() { ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!maxed)); }
@@ -1831,6 +1838,7 @@ impl eframe::App for App {
                     });
                 });
             });
+        if let Some(r) = quick_rect { self.quick_rect = r; }
         if quit { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
         if fs_toggle { self.fs = !self.fs; ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(self.fs)); }
         if show_info { self.show_info = true; }
@@ -2017,11 +2025,13 @@ impl eframe::App for App {
         let mut cancel_print: Vec<usize> = vec![];
         if !self.task.is_empty() {
             let now = Instant::now();
+            // solo «Stampa subito» aspetta 2 secondi: nel frattempo il riepilogo e' vicino al tasto, qui compare solo cio' che sta partendo
+            if self.task.iter().any(|t| now >= t.start) {
             egui::Area::new(egui::Id::new("printing")).order(egui::Order::Foreground).anchor(egui::Align2::RIGHT_BOTTOM, [-16.0, -16.0]).show(ctx, |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     for (k, t) in self.task.iter().enumerate() {
-                        let testo = if now < t.start { "Stampa in avvio…".to_string() }
-                            else if t.group { format!("Invio alla stampante…  {}/{} fogli · stampa a gruppo", t.done.min(t.total), t.total) }
+                        if now < t.start { continue; }
+                        let testo = if t.group { format!("Invio alla stampante…  {}/{} fogli · stampa a gruppo", t.done.min(t.total), t.total) }
                             else { format!("Invio alla stampante…  {}/{} fogli · scheda {}/{}", t.done.min(t.total), t.total, (t.di + 1).min(t.ids.len()), t.ids.len()) };
                         ui.horizontal(|ui| {
                             ui.add(egui::Spinner::new().size(16.0));
@@ -2031,8 +2041,38 @@ impl eframe::App for App {
                     }
                 });
             });
+            }
         }
         for k in cancel_print { if let Some(t) = self.task.get_mut(k) { t.cancel = true; } }
+        // ---- stampa subito: durante i 2 secondi di attesa, piccolo riepilogo vicino al tasto per poter annullare ----
+        let mut cancel_quick: Option<usize> = None;
+        let now_q = Instant::now();
+        if let Some((k, t)) = self.task.iter().enumerate().find(|(_, t)| t.quick && now_q < t.start) {
+            let (nome, pagine) = self.docs.iter().find(|d| t.ids.first() == Some(&d.id))
+                .map(|d| (d.name.clone(), pages_for(&t.st, d.cur, d.sizes.len()).len())).unwrap_or((String::new(), 0));
+            let c = t.st.copies.max(1);
+            let fogli = t.total / c as usize;
+            let r = self.quick_rect;
+            let pos = if r.width() > 1.0 {
+                egui::pos2(r.right() - 252.0, r.bottom() + 4.0)
+            } else { egui::pos2(ctx.screen_rect().right() - 268.0, 46.0) };
+            egui::Area::new(egui::Id::new("quick_pending")).order(egui::Order::Foreground).fixed_pos(pos).show(ctx, |ui| {
+                egui::Frame::popup(ui.style()).show(ui, |ui| {
+                    ui.set_width(244.0);
+                    ui.label(RichText::new("STAMPA SUBITO").small().strong().color(ACCENT));
+                    ui.label(RichText::new(short(&nome, 36)).small());
+                    ui.label(RichText::new(format!("{pagine} pagine · {fogli} fogli per copia × {c} {} = {} fogli", if c == 1 { "copia" } else { "copie" }, t.total)).small());
+                    ui.label(RichText::new(format!("Sta inviando a «{}»", short(&t.st.printer, 36))).weak().small());
+                    ui.horizontal(|ui| {
+                        ui.add(egui::Spinner::new().size(14.0));
+                        ui.label(RichText::new("attesa di 2 secondi").weak().small());
+                        if ui.small_button("Annulla").on_hover_text("Annulla la stampa: se il tasto è stato premuto per sbaglio").clicked() { cancel_quick = Some(k); }
+                    });
+                });
+            });
+            ctx.request_repaint_after(Duration::from_millis(100));
+        }
+        if let Some(k) = cancel_quick { if let Some(t) = self.task.get_mut(k) { t.cancel = true; } }
         if !self.task.is_empty() { self.print_step(ctx); }
         if let Some(rx) = &self.upd_rx {
             match rx.try_recv() {

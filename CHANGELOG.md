@@ -1,5 +1,14 @@
 # Novità
 
+## PDF Reader CP 3.5
+Programma opensource progettato da Peppe CP con l'aiuto della IA.
+
+### Novità
+- **Attesa solo per Stampa subito**: **Stampa subito** parte dopo 2 secondi e intanto compare, piccolino subito sotto il tasto (in alto a destra), il riepilogo di cosa sta per stampare: pagine, fogli per copia e copie, totale fogli e stampante, con il pulsante **Annulla** se il tasto è stato premuto per sbaglio.
+- **Stampa…** e **STAMPA TUTTO** (e la stampa a gruppo) partono subito, senza attendere i 2 secondi.
+- In basso a destra resta il piccolo avviso con l'avanzamento e **Annulla** delle stampe già partite.
+- Versione del programma portata alla 3.5.
+
 ## PDF Reader CP 3.4
 Programma opensource progettato da Peppe CP con l'aiuto della IA.
 

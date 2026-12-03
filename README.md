@@ -1,4 +1,4 @@
-# PDF Reader CP 3.4
+# PDF Reader CP 3.5
 Programma opensource progettato da Peppe CP con l'aiuto della IA.
 
 In questa nuova build è stato aggiunto il supporto in inglese (attualmente supporta italiano e inglese) e la possibilità di spostare la pagina nella stampa con proporzione personalizzata.
@@ -11,17 +11,18 @@ Lettore PDF a schede in Rust (egui + PDFium): una sola barra in alto con schede 
 
 ## Creare l'installer per Windows
 **Metodo 1 - sul tuo PC (Windows 10/11 x64):** installa Rust (https://rustup.rs), poi doppio clic su `build.bat`.
-Scarica da solo pdfium.dll e Inno Setup e produce `dist\PDFReaderCP_Setup_3.4.exe`.
+Scarica da solo pdfium.dll e Inno Setup e produce `dist\PDFReaderCP_Setup_3.5.exe`.
 
 **Metodo 2 - senza installare nulla:** carica la cartella su GitHub, poi Actions > "Crea installer" > Run workflow.
 L'installer si scarica dagli "Artifacts" a fine lavoro; se nel campo `release_tag` scrivi il nome di un tag (per esempio `3.3`)
-viene anche allegato alla release di quel tag. Il workflow parte da solo a ogni push su `main` e su un tag `v*` o numerico; pubblicando un ramo con il numero di versione (per esempio `3.3`) crea la release di quella versione con l'installer allegato.
+viene anche allegato alla release di quel tag. Il workflow parte da solo a ogni push su `main` e su un tag `v*` o numerico; pubblicando un ramo con il numero di versione (per esempio `3.5`) crea la release di quella versione con l'installer allegato.
 
 ## Uso
 - Barra del titolo (una sola riga): **File** | schede (tutto lo spazio disponibile) | icone **Stampa…**, **Stampa subito**, **STAMPA TUTTO** | riduci / massimizza / chiudi.
 - Menu **File**: Apri, Chiudi scheda / tutte, Stampa…, Stampa subito, STAMPA TUTTO, Stampante, Pagine per foglio, **Visualizzazione pagine** (mini anteprime / pagine affiancate), Schermo intero, **Info**, Esci.
 - **Stampa…** (Ctrl+P): anteprima dettagliata (1, 2, 4, 6, 9, 16 pagine per foglio), copie, fascicola, intervallo, scala, rotazione, centratura, colore con luminosità e contrasto.
-- **Stampa subito** (Ctrl+Maiusc+P): scheda corrente con le ultime impostazioni, senza anteprima.
+- **Stampa subito** (Ctrl+Maiusc+P): scheda corrente con le ultime impostazioni, senza anteprima. Parte dopo 2 secondi e intanto compare, piccolino sotto il tasto **Stampa subito**, il riepilogo di cosa sta stampando (pagine, fogli per copia, copie, totale fogli, stampante) con **Annulla**, utile se il tasto è stato premuto per sbaglio.
+- **Stampa…** e **STAMPA TUTTO** partono subito, senza attendere i 2 secondi.
 - **STAMPA TUTTO**: tutte le schede aperte, ognuna per intero, in sequenza, con un solo messaggio di conferma. La finestra è più grande e mostra subito **schede, pagine totali, fogli per copia, copie e totale fogli da stampare**.
 - **Stampa a gruppo**: si trova nella finestra **STAMPA TUTTO** (sezione "Stampa a gruppo"); togliendo la spunta a **Fascicola** nella finestra di stampa i fogli escono gia' raggruppati. Si scelgono per ogni scheda le pagine da stampare (es. `1` nella prima, `3` nella seconda) e si preme **STAMPA A GRUPPO**: le pagine di file diversi finiscono nello stesso lavoro e, con 2 pagine per foglio (**AFFIANCA 2 PAGINE**), anche sullo stesso foglio.
 - **Preferenze del driver**: scegliendo la stampante, colore (colori/bianco e nero), carta e orientamento seguono le preferenze predefinite del driver; nella finestra compare il riepilogo (es. BIANCO E NERO · FRONTE/RETRO).
