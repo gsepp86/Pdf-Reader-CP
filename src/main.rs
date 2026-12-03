@@ -1,4 +1,4 @@
-// PDF Reader CP 3.3 - Programma opensource progettato da Peppe CP con l'aiuto della IA.
+// PDF Reader CP 3.9 - Programma opensource progettato da Peppe CP con l'aiuto della IA.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use eframe::egui::{self, Button, Color32, RichText, Vec2};
 use pdfium_render::prelude::*;
@@ -13,12 +13,12 @@ const A4: (f32, f32) = (595.0, 842.0); // punti (1/72")
 const ICON: &[u8] = include_bytes!("../assets/icon.png");
 const DONATE_URL: &str = "https://paypal.me/PeppeCP";
 const GITHUB_URL: &str = "https://github.com/gsepp86/Pdf-Reader-CP";
-const VERSION: &str = "3.5";
+const VERSION: &str = "3.9";
 const NUPS: [u32; 6] = [1, 2, 4, 6, 9, 16]; // pagine per foglio
 
 // ---------- impostazioni di stampa (salvate: servono a "Stampa subito") ----------
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq)]
-enum PageSel { All, Current, Custom }
+enum PageSel { All, Current, Custom, Except }
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq)]
 enum ScaleMode { Fit, Actual, Custom }
@@ -56,10 +56,10 @@ impl PrintPrefs {
 
 #[derive(Serialize, Deserialize, Clone, PartialEq)]
 #[serde(default)]
-struct Settings { printer: String, copies: u32, collate: bool, sel: PageSel, custom: String, scale: ScaleMode, pct: u32, shift_x: f32, shift_y: f32, rotate: bool, center: bool, nup: u32, poster: u32, poster_overlap: u32, border: bool, color: ColorMode, bright: i32, contrast: i32, drv_printer: String, drv_mode: String, background: bool, start_max: bool, start_pan: bool, fit_page: bool, ask_copies: bool, start_mode: StartMode, reset_std: bool, use_driver_defaults: bool, view: PageView, thumb_on: bool, facing: bool, lang: Lang, mine: PrintPrefs }
+struct Settings { printer: String, copies: u32, collate: bool, sel: PageSel, custom: String, except: String, pdf_text: bool, scale: ScaleMode, pct: u32, shift_x: f32, shift_y: f32, rotate: bool, center: bool, nup: u32, poster: u32, poster_overlap: u32, border: bool, color: ColorMode, bright: i32, contrast: i32, drv_printer: String, drv_mode: String, background: bool, start_max: bool, start_pan: bool, fit_page: bool, ask_copies: bool, start_mode: StartMode, reset_std: bool, use_driver_defaults: bool, view: PageView, thumb_on: bool, facing: bool, lang: Lang, mine: PrintPrefs }
 impl Default for Settings {
     fn default() -> Self {
-        Self { printer: String::new(), copies: 1, collate: true, sel: PageSel::All, custom: "1-".into(), scale: ScaleMode::Fit, pct: 100, shift_x: 0.0, shift_y: 0.0, rotate: true, center: true, nup: 1, poster: 0, poster_overlap: 0, border: true, color: ColorMode::Color, bright: 0, contrast: 0, drv_printer: String::new(), drv_mode: String::new(), background: false, start_max: true, start_pan: false, fit_page: false, ask_copies: true, start_mode: StartMode::Last, reset_std: true, use_driver_defaults: true, view: PageView::Thumbs, thumb_on: true, facing: false, lang: Lang::It, mine: PrintPrefs::default() }
+        Self { printer: String::new(), copies: 1, collate: true, sel: PageSel::All, custom: "1-".into(), except: String::new(), pdf_text: true, scale: ScaleMode::Fit, pct: 100, shift_x: 0.0, shift_y: 0.0, rotate: true, center: true, nup: 1, poster: 0, poster_overlap: 0, border: true, color: ColorMode::Color, bright: 0, contrast: 0, drv_printer: String::new(), drv_mode: String::new(), background: false, start_max: true, start_pan: false, fit_page: false, ask_copies: true, start_mode: StartMode::Last, reset_std: true, use_driver_defaults: true, view: PageView::Thumbs, thumb_on: true, facing: false, lang: Lang::It, mine: PrintPrefs::default() }
     }
 }
 impl Settings {
@@ -80,7 +80,7 @@ impl Settings {
             if self.use_driver_defaults { self.drv_printer.clear(); self.drv_mode.clear(); } // si usano le impostazioni predefinite del driver
         }
         if self.reset_std {
-            self.nup = 1; self.poster = 0; self.sel = PageSel::All; self.custom = "1-".into();
+            self.nup = 1; self.poster = 0; self.sel = PageSel::All; self.custom = "1-".into(); self.except.clear();
             self.scale = ScaleMode::Fit; self.pct = 100; self.shift_x = 0.0; self.shift_y = 0.0; self.collate = true;
         }
     }
@@ -101,6 +101,11 @@ fn pages_for(st: &Settings, cur: usize, n: usize) -> Vec<usize> {
     match st.sel {
         PageSel::All => (0..n).collect(),
         PageSel::Current => vec![cur],
+        PageSel::Except => {
+            // tutte le pagine tranne quelle scritte: "3,4" oppure "3-4" (anche "1-3, 7")
+            let ex = excluded_pages(&st.except, n);
+            (0..n).filter(|p| !ex.contains(p)).collect()
+        }
         PageSel::Custom => {
             // es. "1-3, 5"  |  "1,1" = pagina 1 due volte  |  "2x3" = pagina 2 per 3 volte (anche "1-3x2": ogni pagina due volte)
             let mut v = vec![];
@@ -119,6 +124,22 @@ fn pages_for(st: &Settings, cur: usize, n: usize) -> Vec<usize> {
             v
         }
     }
+}
+
+/// Pagine da NON stampare (indici da 0), lette da "3,4", "3-4" oppure "1-3, 7".
+fn excluded_pages(spec: &str, n: usize) -> Vec<usize> {
+    let mut v = vec![];
+    for part in spec.split(',') {
+        let part = part.trim().to_lowercase();
+        if part.is_empty() { continue; }
+        let (a, b) = match part.split_once('-') {
+            Some((a, b)) => (a.trim().parse::<usize>().unwrap_or(1), if b.trim().is_empty() { n } else { b.trim().parse::<usize>().unwrap_or(n) }),
+            None => { let x = part.parse::<usize>().unwrap_or(0); (x, x) }
+        };
+        if a == 0 { continue; }
+        for p in a.max(1)..=b.min(n) { v.push(p - 1); }
+    }
+    v
 }
 
 /// Un foglio da stampare: le pagine (documento + indice) che ci vanno sopra e, in modalita' poster, il riquadro.
@@ -356,6 +377,59 @@ fn tone(buf: &mut [u8], st: &Settings) {
     }
 }
 
+// ---------- salvataggio in PDF ----------
+/// Un foglio del PDF da salvare: immagine JPEG del foglio e dimensione della pagina in punti.
+struct PdfPage { jpeg: Vec<u8>, w: u32, h: u32, pw: f32, ph: f32 }
+
+/// Converte un foglio RGBA in JPEG (RGB) per il file PDF.
+fn jpeg_rgb(rgba: &[u8], w: usize, h: usize) -> Result<Vec<u8>, String> {
+    if w == 0 || h == 0 || rgba.len() < w * h * 4 { return Err("Foglio non valido per il PDF".into()); }
+    let mut rgb = Vec::with_capacity(w * h * 3);
+    for p in rgba.chunks_exact(4) { rgb.extend_from_slice(&p[..3]); }
+    let mut out = Vec::new();
+    let mut enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 92);
+    enc.encode(&rgb, w as u32, h as u32, image::ExtendedColorType::Rgb8).map_err(|e| format!("Conversione dell'immagine non riuscita: {e}"))?;
+    Ok(out)
+}
+
+/// Scrive un oggetto PDF (con eventuale stream) e ne ricorda l'offset per la tabella xref.
+fn pdf_obj(out: &mut Vec<u8>, off: &mut [usize], id: usize, dict: &str, stream: Option<&[u8]>) {
+    off[id] = out.len();
+    out.extend_from_slice(format!("{id} 0 obj\n{dict}\n").as_bytes());
+    if let Some(s) = stream {
+        out.extend_from_slice(b"stream\n");
+        out.extend_from_slice(s);
+        out.extend_from_slice(b"\nendstream\n");
+    }
+    out.extend_from_slice(b"endobj\n");
+}
+
+/// Costruisce il file PDF: una pagina per ogni foglio, con l'immagine JPEG che riempie la pagina.
+/// Non serve nessun driver o stampante virtuale: il PDF viene scritto direttamente dal programma.
+fn build_pdf(pages: &[PdfPage]) -> Vec<u8> {
+    let n = pages.len();
+    let mut out: Vec<u8> = Vec::new();
+    out.extend_from_slice(b"%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+    let mut off = vec![0usize; 2 + 3 * n + 1]; // off[numero oggetto] = posizione nel file
+    let kids: Vec<String> = (0..n).map(|i| format!("{} 0 R", 3 + 2 * i)).collect();
+    pdf_obj(&mut out, &mut off, 1, "<< /Type /Catalog /Pages 2 0 R >>", None);
+    pdf_obj(&mut out, &mut off, 2, &format!("<< /Type /Pages /Kids [{}] /Count {n} >>", kids.join(" ")), None);
+    for (i, p) in pages.iter().enumerate() {
+        let (pg, ct, im) = (3 + 2 * i, 4 + 2 * i, 3 + 2 * n + i);
+        let (pw, ph) = (p.pw.max(1.0), p.ph.max(1.0));
+        pdf_obj(&mut out, &mut off, pg, &format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {pw:.2} {ph:.2}] /Resources << /XObject << /Im0 {im} 0 R >> >> /Contents {ct} 0 R >>"), None);
+        let content = format!("q {pw:.2} 0 0 {ph:.2} 0 0 cm /Im0 Do Q");
+        pdf_obj(&mut out, &mut off, ct, &format!("<< /Length {} >>", content.len()), Some(content.as_bytes()));
+        let dict = format!("<< /Type /XObject /Subtype /Image /Width {} /Height {} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {} >>", p.w, p.h, p.jpeg.len());
+        pdf_obj(&mut out, &mut off, im, &dict, Some(&p.jpeg));
+    }
+    let xref = out.len();
+    out.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", off.len()).as_bytes());
+    for o in off.iter().skip(1) { out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes()); }
+    out.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", off.len()).as_bytes());
+    out
+}
+
 /// Posizioni (indice di carattere) di tutte le occorrenze di `q` in `t`.
 fn find_all(t: &[char], q: &[char]) -> Vec<usize> {
     let mut v = vec![];
@@ -574,6 +648,7 @@ struct RawKey {
     prev: usize,
     sel: PageSel,
     custom: String,
+    except: String,
     nup: u32,
     border: bool,
     scale: ScaleMode,
@@ -595,6 +670,7 @@ struct PrintTask {
     ids: Vec<u64>, items: Vec<(u64, usize)>, group: bool, st: Settings, di: usize, job: Option<spool::Job>,
     sheets: Vec<Sheet>, order: Vec<usize>, pos: usize, area: (f32, f32, f32),
     last: Option<(usize, usize, usize, Vec<u8>)>, total: usize, done: usize, cancel: bool, quick: bool, start: Instant,
+    pdf: Option<PathBuf>, pdf_pages: Vec<PdfPage>, jpgs: HashMap<usize, Vec<u8>>, // salvataggio in PDF invece della stampa
 }
 
 /// Richiesta di password per un PDF protetto.
@@ -921,7 +997,67 @@ impl App {
         let c = st.copies.max(1) as usize;
         let total: usize = ids.iter().filter_map(|id| self.docs.iter().find(|d| d.id == *id))
             .map(|d| sheets_for(&st, d.id, &pages_for(&st, d.cur, d.sizes.len())).len() * c).sum();
-        self.task.push(PrintTask { ids, items: vec![], group: false, st, di: 0, job: None, sheets: vec![], order: vec![], pos: 0, area: (595.0, 842.0, 72.0), last: None, total, done: 0, cancel: false, quick, start: Instant::now() + if quick { Duration::from_secs(2) } else { Duration::ZERO } });
+        if total == 0 { err("Nessuna pagina da stampare con l'intervallo scelto"); return; }
+        self.task.push(PrintTask { ids, items: vec![], group: false, st, di: 0, job: None, sheets: vec![], order: vec![], pos: 0, area: (595.0, 842.0, 72.0), last: None, total, done: 0, cancel: false, quick, start: Instant::now() + if quick { Duration::from_secs(2) } else { Duration::ZERO }, pdf: None, pdf_pages: vec![], jpgs: HashMap::new() });
+    }
+
+    /// SALVA IN PDF: compone gli stessi fogli della stampa (pagine, esclusioni, scala, colore, copie) e li
+    /// scrive in un file PDF scelto dall'utente, senza inviare niente alla stampante e senza driver virtuali.
+    fn save_pdf(&mut self, idx: &[usize], all_pages: bool) {
+        let mut st = self.st.clone();
+        if all_pages { st.sel = PageSel::All; }
+        let ids: Vec<u64> = idx.iter().filter_map(|&i| self.docs.get(i).map(|d| d.id)).collect();
+        if ids.is_empty() { return; }
+        let (mut nome, mut dir) = ("PDF Reader CP".to_string(), None);
+        if let Some(d) = idx.first().and_then(|&i| self.docs.get(i)) {
+            nome = if all_pages { "PDF Reader CP - tutte le schede".to_string() } else {
+                format!("{} (stampa)", d.path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| d.name.clone()))
+            };
+            dir = d.path.parent().map(|p| p.to_path_buf());
+        }
+        let mut dlg = rfd::FileDialog::new().set_title("Salva in PDF").set_file_name(format!("{nome}.pdf")).add_filter("PDF", &["pdf"]);
+        if let Some(d) = dir { dlg = dlg.set_directory(d); }
+        let Some(mut path) = dlg.save_file() else { return; };
+        if path.extension().map(|e| e.to_string_lossy().to_lowercase()) != Some("pdf".to_string()) { path.set_extension("pdf"); }
+        let c = st.copies.max(1) as usize;
+        let total: usize = ids.iter().filter_map(|id| self.docs.iter().find(|d| d.id == *id))
+            .map(|d| sheets_for(&st, d.id, &pages_for(&st, d.cur, d.sizes.len())).len() * c).sum();
+        if total == 0 { err("Nessuna pagina da salvare con l'intervallo scelto"); return; }
+        // testo selezionabile: le pagine originali vengono copiate nel nuovo PDF (nessuna rasterizzazione)
+        if st.pdf_text && st.nup == 1 && st.poster < 2 {
+            match self.save_pdf_vector(idx, &st, &path) {
+                Ok(np) => {
+                    let nome = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                    self.toast(format!("PDF salvato con testo selezionabile: {nome} ({np} pagine)"));
+                }
+                Err(e) => err(&e),
+            }
+            return;
+        }
+        self.task.push(PrintTask { ids, items: vec![], group: false, st, di: 0, job: None, sheets: vec![], order: vec![], pos: 0, area: (self.paper.0, self.paper.1, 300.0), last: None, total, done: 0, cancel: false, quick: false, start: Instant::now(), pdf: Some(path), pdf_pages: vec![], jpgs: HashMap::new() });
+    }
+
+    /// Salva in PDF copiando le pagine originali: testo selezionabile e ricercabile, file leggero.
+    /// Rispetta intervallo, esclusioni, ordine e copie; le pagine restano come sono (niente scala o ritocchi).
+    fn save_pdf_vector(&self, idx: &[usize], st: &Settings, path: &std::path::Path) -> Result<usize, String> {
+        let mut dest = self.pdfium.create_new_pdf().map_err(|e| format!("Creazione del PDF non riuscita: {e}"))?;
+        let c = st.copies.max(1) as usize;
+        let mut jobs: Vec<(&Doc, usize)> = Vec::new(); // (documento, pagina)
+        for &i in idx {
+            let Some(d) = self.docs.get(i) else { continue };
+            let pages = pages_for(st, d.cur, d.sizes.len());
+            if pages.is_empty() { continue; }
+            if st.collate { for _ in 0..c { for &p in &pages { jobs.push((d, p)); } } }
+            else { for &p in &pages { for _ in 0..c { jobs.push((d, p)); } } }
+        }
+        if jobs.is_empty() { return Err("Nessuna pagina da salvare con l'intervallo scelto".into()); }
+        for (d, p) in &jobs {
+            let at = dest.pages().len();
+            dest.pages_mut().copy_page_range_from_document(&d.pdf, *p as u16..=*p as u16, at)
+                .map_err(|e| format!("Copia della pagina non riuscita: {e}"))?;
+        }
+        dest.save_to_file(path).map_err(|e| format!("Non riesco a scrivere «{}»: {e}", path.display()))?;
+        Ok(jobs.len())
     }
 
     /// STAMPA A GRUPPO: le pagine scelte (anche da file diversi) vanno in un unico lavoro e vengono impaginate
@@ -933,7 +1069,7 @@ impl App {
         let sheets = sheets_for_items(&st, &items);
         if sheets.is_empty() { return; }
         let total = sheets.len() * st.copies.max(1) as usize;
-        self.task.push(PrintTask { ids: vec![], items, group: true, st, di: 0, job: None, sheets: vec![], order: vec![], pos: 0, area: (595.0, 842.0, 72.0), last: None, total, done: 0, cancel: false, quick: false, start: Instant::now() });
+        self.task.push(PrintTask { ids: vec![], items, group: true, st, di: 0, job: None, sheets: vec![], order: vec![], pos: 0, area: (595.0, 842.0, 72.0), last: None, total, done: 0, cancel: false, quick: false, start: Instant::now(), pdf: None, pdf_pages: vec![], jpgs: HashMap::new() });
     }
 
     /// Elenco delle pagine scelte per la stampa a gruppo (documento + pagina, nell'ordine delle schede).
@@ -986,13 +1122,27 @@ impl App {
         go
     }
 
-    /// Compone e invia un foglio del lavoro (con cache dell'ultimo foglio reso).
+    /// Compone un foglio del lavoro (con cache dell'ultimo foglio reso) e lo invia alla stampante oppure lo
+    /// aggiunge al PDF che si sta salvando.
     fn send_sheet(&self, t: &mut PrintTask, s: usize) -> Result<(), String> {
         if t.last.as_ref().map(|l| l.0) != Some(s) {
             let (aw, ah, _) = t.area;
             let (w, h, mut b) = compose(&self.pdfium, &self.docs, &t.sheets[s].items, (aw, ah), &t.st, 300.0 / 72.0, true, t.sheets[s].tile).ok_or("Rendering della pagina non riuscito")?;
-            for q in b.chunks_exact_mut(4) { q.swap(0, 2); } // RGBA -> BGRA per GDI
+            if t.pdf.is_none() { for q in b.chunks_exact_mut(4) { q.swap(0, 2); } } // RGBA -> BGRA per GDI
             t.last = Some((s, w, h, b));
+        }
+        if t.pdf.is_some() { // salvataggio in PDF: ogni foglio diventa una pagina del file
+            let jpeg = match t.jpgs.get(&s) {
+                Some(j) => j.clone(),
+                None => {
+                    let Some(l) = t.last.as_ref() else { return Ok(()) };
+                    let j = jpeg_rgb(&l.3, l.1, l.2)?;
+                    t.jpgs.insert(s, j.clone()); j
+                }
+            };
+            let (w, h) = t.last.as_ref().map(|l| (l.1, l.2)).unwrap_or((1, 1));
+            t.pdf_pages.push(PdfPage { jpeg, w: w as u32, h: h as u32, pw: t.area.0, ph: t.area.1 });
+            return Ok(());
         }
         if let (Some(l), Some(job)) = (t.last.as_ref(), t.job.as_ref()) {
             let (aw, ah, dpi) = t.area;
@@ -1013,7 +1163,7 @@ impl App {
         for mut t in running.drain(..) {
             if t.cancel {
                 if let Some(j) = t.job.as_mut() { j.abort(); }
-                self.toast("Stampa annullata".into());
+                self.toast(if t.pdf.is_some() { "Salvataggio in PDF annullato".into() } else { "Stampa annullata".into() });
                 continue;
             }
             if now < t.start { // attesa di 2 secondi prima di iniziare: si puo' continuare a lavorare nel frattempo
@@ -1024,9 +1174,14 @@ impl App {
             match self.advance(&mut t) {
                 Ok(true) => kept.push(t),
                 Ok(false) => {
-                    let p = t.st.printer.clone();
-                    let cosa = if t.group { format!("{} fogli in coda", t.sheets.len()) } else { format!("{} schede in coda", t.ids.len()) };
-                    self.toast(format!("Lavoro inviato a «{p}» ({cosa})"));
+                    if let Some(p) = t.pdf.as_ref() {
+                        let nome = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                        self.toast(format!("PDF salvato: {nome}"));
+                    } else {
+                        let p = t.st.printer.clone();
+                        let cosa = if t.group { format!("{} fogli in coda", t.sheets.len()) } else { format!("{} schede in coda", t.ids.len()) };
+                        self.toast(format!("Lavoro inviato a «{p}» ({cosa})"));
+                    }
                 }
                 Err(e) => { if let Some(j) = t.job.as_mut() { j.abort(); } err(&e); }
             }
@@ -1039,6 +1194,7 @@ impl App {
 
     /// Esegue un'unita' di lavoro: apre il lavoro di una scheda, oppure invia un foglio, oppure chiude il lavoro (che va in coda).
     fn advance(&self, t: &mut PrintTask) -> Result<bool, String> {
+        if t.pdf.is_some() { return self.advance_pdf(t); } // salvataggio in PDF: un solo file con tutti i fogli
         if t.group { // stampa a gruppo: un solo lavoro con le pagine scelte da piu' file
             if t.job.is_none() {
                 if t.pos >= t.order.len() && t.pos > 0 { return Ok(false); }
@@ -1084,6 +1240,34 @@ impl App {
         }
         t.job = None; // chiude il lavoro: la scheda e' in coda nella stampante
         t.di += 1;
+        Ok(true)
+    }
+
+    /// Un passo del salvataggio in PDF: compone un foglio per volta e alla fine scrive il file scelto,
+    /// con tutti i fogli (anche di schede diverse) in un unico documento.
+    fn advance_pdf(&self, t: &mut PrintTask) -> Result<bool, String> {
+        if t.sheets.is_empty() { // apre la scheda successiva
+            if t.di >= t.ids.len() {
+                let path = t.pdf.clone().ok_or("File di destinazione mancante")?;
+                if t.pdf_pages.is_empty() { return Err("Nessuna pagina da salvare".into()); }
+                std::fs::write(&path, build_pdf(&t.pdf_pages)).map_err(|e| format!("Non riesco a scrivere «{}»: {e}", path.display()))?;
+                return Ok(false);
+            }
+            let Some(d) = self.docs.iter().find(|d| d.id == t.ids[t.di]) else { t.di += 1; return Ok(true) }; // scheda chiusa nel frattempo
+            let pages = pages_for(&t.st, d.cur, d.sizes.len());
+            if pages.is_empty() { return Err(format!("Nessuna pagina da salvare in {}", d.name)); }
+            t.sheets = sheets_for(&t.st, d.id, &pages);
+            let (c, ns) = (t.st.copies.max(1) as usize, t.sheets.len());
+            t.order = if t.st.collate { (0..c).flat_map(|_| 0..ns).collect() } else { (0..ns).flat_map(|s| std::iter::repeat(s).take(c)).collect() };
+            t.pos = 0; t.last = None; t.jpgs.clear();
+            return Ok(true);
+        }
+        if t.pos < t.order.len() { // aggiunge un foglio al PDF
+            self.send_sheet(t, t.order[t.pos])?;
+            t.pos += 1; t.done += 1;
+            return Ok(true);
+        }
+        t.sheets.clear(); t.order.clear(); t.last = None; t.di += 1; // scheda finita: passa alla successiva
         Ok(true)
     }
 
@@ -1307,7 +1491,7 @@ impl App {
     }
 
     fn print_dialog(&mut self, ctx: &egui::Context, di: usize) {
-        let (mut open, mut go, mut cancel, mut drv, mut drv_reset) = (true, false, false, false, false);
+        let (mut open, mut go, mut cancel, mut drv, mut drv_reset, mut pdf_go) = (true, false, false, false, false, false);
         let n = self.docs[di].sizes.len();
         // cambiando stampante le selezioni ripartono dalle preferenze del driver (colore/b/n, orientamento, copie)
         if self.drv_key != self.draft.printer {
@@ -1338,7 +1522,7 @@ impl App {
         let ppp = (boxk * ctx.pixels_per_point() * 1.5).clamp(0.5, 4.0);
         let d0 = &self.draft;
         let rk = RawKey {
-            di, prev, sel: d0.sel, custom: d0.custom.clone(), nup: d0.nup, border: d0.border, scale: d0.scale, pct: d0.pct,
+            di, prev, sel: d0.sel, custom: d0.custom.clone(), except: d0.except.clone(), nup: d0.nup, border: d0.border, scale: d0.scale, pct: d0.pct,
             shift: ((d0.shift_x * 10.0) as i32, (d0.shift_y * 10.0) as i32),
             rotate: d0.rotate, center: d0.center, paper: (self.paper.0 as i32, self.paper.1 as i32),
             poster: (d0.poster, d0.poster_overlap), res: (ppp * 1000.0) as u32,
@@ -1405,14 +1589,25 @@ impl App {
                         });
                         ui.group(|ui| {
                             ui.label(RichText::new(format!("Intervallo pagine · {n} totali")).strong().color(ACCENT));
-                            ui.horizontal(|ui| {
+                            ui.horizontal_wrapped(|ui| {
                                 ui.radio_value(&mut self.draft.sel, PageSel::All, "Tutto");
                                 ui.radio_value(&mut self.draft.sel, PageSel::Current, "Corrente");
                                 ui.radio_value(&mut self.draft.sel, PageSel::Custom, "Personalizzato");
+                                ui.radio_value(&mut self.draft.sel, PageSel::Except, "Escludi")
+                                    .on_hover_text("Stampa tutte le pagine tranne quelle indicate (es. tranne la 3 e la 4)");
                             });
                             if self.draft.sel == PageSel::Custom {
                                 ui.text_edit_singleline(&mut self.draft.custom);
                                 ui.label(RichText::new("Esempi: 1-3, 5  ·  1,1 (pagina 1 due volte)  ·  2x3 (pagina 2 tre volte)").weak().small());
+                            }
+                            if self.draft.sel == PageSel::Except {
+                                ui.horizontal(|ui| {
+                                    ui.label("Tranne le pagine");
+                                    ui.add(egui::TextEdit::singleline(&mut self.draft.except).hint_text("3, 4").desired_width(170.0));
+                                });
+                                ui.label(RichText::new("Esempi: 3,4  ·  3-4  ·  1-3, 7 ; le altre pagine si stampano normalmente. Vuoto = tutte le pagine.").weak().small());
+                                let keep = pages_for(&self.draft, self.docs[di].cur, n).len();
+                                ui.label(RichText::new(format!("Verranno stampate {keep} pagine su {n}")).weak().small());
                             }
                         });
                         ui.group(|ui| {
@@ -1486,8 +1681,24 @@ impl App {
                                 ui.add(egui::Slider::new(&mut self.draft.contrast, -100..=100).show_value(false)).on_hover_text("Meno contrasto = grigi più tenui; più contrasto = neri più decisi, utile per scansioni sbiadite");
                                 if ui.add(Button::new("0").min_size(Vec2::new(30.0, 24.0))).on_hover_text("Azzera contrasto").clicked() { self.draft.contrast = 0; }
                             });
+                            if ui.add(Button::new("Azzera luminosità e contrasto").min_size(Vec2::new(238.0, 26.0)))
+                                .on_hover_text("Riporta a zero il cursore Scuro-Chiaro e il cursore Contrasto").clicked() {
+                                self.draft.bright = 0; self.draft.contrast = 0;
+                            }
                         });
-                        ui.label(RichText::new("Le impostazioni vengono ricordate per «Stampa subito».").weak());
+                        ui.group(|ui| {
+                            ui.label(RichText::new("Salva in PDF").strong().color(ACCENT));
+                            ui.checkbox(&mut self.draft.pdf_text, "Testo selezionabile (pagine originali)")
+                                .on_hover_text("Il PDF salvato copia le pagine originali così come sono: il testo resta selezionabile e ricercabile e il file è più leggero. Togliendo la spunta il PDF è un'immagine identica alla stampa.");
+                            ui.label(RichText::new(if self.draft.nup > 1 || self.draft.poster >= 2 {
+                                "Con più pagine per foglio o con il poster attivo il PDF viene salvato come immagine."
+                            } else if self.draft.pdf_text {
+                                "Le pagine vengono copiate come sono: scala, spostamento, rotazione e luminosità/contrasto non si applicano al PDF."
+                            } else {
+                                "Il PDF immagine usa tutte le impostazioni della stampa (scala, colore, luminosità e contrasto)."
+                            }).weak().small());
+                        });
+                        ui.label(RichText::new("Le impostazioni vengono ricordate per «Stampa subito»; «Salva in PDF…» usa le stesse impostazioni.").weak());
                     });
                 });
                 ui.vertical(|ui| {
@@ -1543,6 +1754,8 @@ impl App {
             ui.separator();
             ui.horizontal(|ui| {
                 if ui.add(Button::new(RichText::new(if self.pa_mode { "STAMPA TUTTO" } else { "Stampa" }).size(17.0).strong().color(Color32::WHITE)).fill(ACCENT).min_size(Vec2::new(if self.pa_mode { 180.0 } else { 140.0 }, 40.0))).clicked() { go = true; }
+                if ui.add(Button::new(RichText::new("Salva in PDF…").size(17.0)).min_size(Vec2::new(160.0, 40.0)))
+                    .on_hover_text("Crea un file PDF con gli stessi fogli della stampa (pagine, esclusioni, scala, colore, copie) invece di inviare il lavoro alla stampante").clicked() { pdf_go = true; }
                 if ui.add(Button::new(RichText::new("Annulla").size(17.0)).min_size(Vec2::new(115.0, 40.0))).clicked() { cancel = true; }
             });
         });
@@ -1566,6 +1779,11 @@ impl App {
                 if self.pa_mode { self.pa_mode = false; let all: Vec<usize> = (0..self.docs.len()).collect(); self.print_docs(&all, true, false); }
                 else { self.print_docs(&[di], false, false); }
             }
+        }
+        if pdf_go {
+            self.st = self.draft.clone(); self.st.save(); self.show_print = false;
+            if self.pa_mode { self.pa_mode = false; let all: Vec<usize> = (0..self.docs.len()).collect(); self.save_pdf(&all, true); }
+            else { self.save_pdf(&[di], false); }
         }
         if cancel || !open { self.show_print = false; self.pa_mode = false; }
     }
@@ -1660,7 +1878,14 @@ fn mi(ui: &mut egui::Ui, text: &str, shortcut: &str, en: bool) -> bool {
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _f: &mut eframe::Frame) {
         let before = self.st.clone();
-        if !self.started { self.started = true; if self.st.start_max && !self.st.background { ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true)); } } // si apre sempre ingrandita
+        if !self.started {
+            self.started = true;
+            // La finestra nasce gia' ingrandita (with_maximized): qui si interviene solo se il sistema
+            // l'ha aperta ridotta, cosi' non si vede alcun ridimensionamento all'avvio.
+            if self.st.start_max && !self.st.background && ctx.input(|i| i.viewport().maximized == Some(false)) {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true));
+            }
+        }
         // PDF inviati da un secondo avvio del programma: si aprono qui, in nuove schede
         let msgs: Vec<Ipc> = self.ipc.as_ref().map(|r| r.try_iter().collect::<Vec<Ipc>>()).unwrap_or_default();
         if !msgs.is_empty() && !self.st.background { // in secondo piano: i file si aprono senza portare la finestra davanti
@@ -1671,7 +1896,6 @@ impl eframe::App for App {
         let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect());
         for p in dropped { self.open(p); }
         let (mut o, mut pd, mut q, mut all) = (false, false, false, false);
-        let mut quick_rect: Option<egui::Rect> = None;
         ctx.input_mut(|i| {
             o |= i.consume_key(egui::Modifiers::COMMAND, egui::Key::O);
             q |= i.consume_key(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, egui::Key::P);
@@ -1724,6 +1948,7 @@ impl eframe::App for App {
         let (mut tabs_w, mut tabs_avail) = (0.0_f32, 0.0_f32);
         let mut reorder: Option<(usize, usize)> = None;
         let (mut close_all, mut show_info, mut quit, mut fs_toggle) = (false, false, false, false);
+        let mut quick_rect: Option<egui::Rect> = None;
         let want_scroll = std::mem::take(&mut self.scroll_tab);
         // totale delle copie calcolato al volo: basta fermare il mouse su STAMPA TUTTO
         let all_tip = if has_docs {
@@ -2025,18 +2250,19 @@ impl eframe::App for App {
         let mut cancel_print: Vec<usize> = vec![];
         if !self.task.is_empty() {
             let now = Instant::now();
-            // solo «Stampa subito» aspetta 2 secondi: nel frattempo il riepilogo e' vicino al tasto, qui compare solo cio' che sta partendo
+            // solo «Stampa subito» aspetta 2 secondi: il suo riepilogo e' vicino al tasto, qui compare solo cio' che sta partendo
             if self.task.iter().any(|t| now >= t.start) {
             egui::Area::new(egui::Id::new("printing")).order(egui::Order::Foreground).anchor(egui::Align2::RIGHT_BOTTOM, [-16.0, -16.0]).show(ctx, |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     for (k, t) in self.task.iter().enumerate() {
                         if now < t.start { continue; }
-                        let testo = if t.group { format!("Invio alla stampante…  {}/{} fogli · stampa a gruppo", t.done.min(t.total), t.total) }
+                        let testo = if t.pdf.is_some() { format!("Creazione del PDF…  {}/{} fogli", t.done.min(t.total), t.total) }
+                            else if t.group { format!("Invio alla stampante…  {}/{} fogli · stampa a gruppo", t.done.min(t.total), t.total) }
                             else { format!("Invio alla stampante…  {}/{} fogli · scheda {}/{}", t.done.min(t.total), t.total, (t.di + 1).min(t.ids.len()), t.ids.len()) };
                         ui.horizontal(|ui| {
                             ui.add(egui::Spinner::new().size(16.0));
                             ui.label(RichText::new(testo).small());
-                            if ui.small_button("Annulla").on_hover_text("Annulla questa stampa").clicked() { cancel_print.push(k); }
+                            if ui.small_button("Annulla").on_hover_text(if t.pdf.is_some() { "Annulla il salvataggio in PDF" } else { "Annulla questa stampa" }).clicked() { cancel_print.push(k); }
                         });
                     }
                 });
@@ -2047,7 +2273,7 @@ impl eframe::App for App {
         // ---- stampa subito: durante i 2 secondi di attesa, piccolo riepilogo vicino al tasto per poter annullare ----
         let mut cancel_quick: Option<usize> = None;
         let now_q = Instant::now();
-        if let Some((k, t)) = self.task.iter().enumerate().find(|(_, t)| t.quick && now_q < t.start) {
+        if let Some((k, t)) = self.task.iter().enumerate().find(|(_, t)| t.quick && t.pdf.is_none() && now_q < t.start) {
             let (nome, pagine) = self.docs.iter().find(|d| t.ids.first() == Some(&d.id))
                 .map(|d| (d.name.clone(), pages_for(&t.st, d.cur, d.sizes.len()).len())).unwrap_or((String::new(), 0));
             let c = t.st.copies.max(1);
@@ -2198,8 +2424,22 @@ fn main() -> eframe::Result<()> {
     let listener = match single_instance(&args) { Ok(l) => l, Err(()) => return Ok(()) };
     let cfg0 = Settings::load();
     let icon = eframe::icon_data::from_png_bytes(ICON).expect("icona");
+    // Finestra ingrandita fin dall'apertura: su Windows with_inner_size insieme a with_maximized fa
+    // aprire la finestra ridotta (bug di eframe), quindi la dimensione iniziale si imposta solo quando
+    // NON deve partire ingrandita.
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_min_inner_size([800.0, 500.0])
+        .with_maximized(cfg0.start_max)
+        .with_active(!cfg0.background)
+        .with_decorations(false)
+        .with_icon(icon)
+        .with_title("PDF Reader CP");
+    if !cfg0.start_max { viewport = viewport.with_inner_size([1200.0, 760.0]); }
     let opts = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([1200.0, 760.0]).with_min_inner_size([800.0, 500.0]).with_maximized(cfg0.start_max).with_active(!cfg0.background).with_decorations(false).with_icon(icon).with_title("PDF Reader CP"),
+        viewport,
+        // se eframe ripristina la dimensione salvata ignora with_maximized: la finestra deve sempre
+        // rispettare la scelta "Avvia sempre ingrandita".
+        persist_window: false,
         ..Default::default()
     };
     eframe::run_native("PDF Reader CP", opts, Box::new(move |cc| Ok(Box::new(App::new(cc, listener, args)))))

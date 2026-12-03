@@ -1,68 +1,235 @@
-# PDF Reader CP 3.5
-Programma opensource progettato da Peppe CP con l'aiuto della IA.
+# PDF Reader CP 3.9
 
-In questa nuova build è stato aggiunto il supporto in inglese (attualmente supporta italiano e inglese) e la possibilità di spostare la pagina nella stampa con proporzione personalizzata.
+**Lettore PDF avanzato con gestione multi-scheda e strumenti professionali di stampa.**
 
-## Se vuoi contribuire al mio lavoro ti lascio in basso il pulsante per contribuire anche con una piccola donazione simbolica visto il tempo che ti farò risparmiare per stampare grossi quantitativi di pdf ;-)
+PDF Reader CP è un programma open source sviluppato da **Peppe CP con l'aiuto dell'intelligenza artificiale**, progettato per rendere la lettura, la gestione e soprattutto la stampa di documenti PDF più semplice, veloce e flessibile.
 
-[![Donate via PayPal](https://img.shields.io/badge/Donate-PayPal-blue.svg?logo=paypal)](https://paypal.me/PeppeCP)
+Realizzato in **Rust**, con interfaccia grafica egui e motore PDFium, offre un ambiente di lavoro intuitivo, con documenti organizzati in schede e strumenti di stampa avanzati.
 
-Lettore PDF a schede in Rust (egui + PDFium): una sola barra in alto con schede e comandi di stampa, documento a tutto schermo.
+La sua caratteristica principale è la possibilità di gestire e stampare grandi quantitativi di PDF, anche contemporaneamente, con controllo dettagliato su pagine, copie, disposizione, dimensioni e impostazioni della stampante.
 
-## Creare l'installer per Windows
-**Metodo 1 - sul tuo PC (Windows 10/11 x64):** installa Rust (https://rustup.rs), poi doppio clic su `build.bat`.
-Scarica da solo pdfium.dll e Inno Setup e produce `dist\PDFReaderCP_Setup_3.5.exe`.
+## ❤️ Supporta il progetto
 
-**Metodo 2 - senza installare nulla:** carica la cartella su GitHub, poi Actions > "Crea installer" > Run workflow.
-L'installer si scarica dagli "Artifacts" a fine lavoro; se nel campo `release_tag` scrivi il nome di un tag (per esempio `3.3`)
-viene anche allegato alla release di quel tag. Il workflow parte da solo a ogni push su `main` e su un tag `v*` o numerico; pubblicando un ramo con il numero di versione (per esempio `3.5`) crea la release di quella versione con l'installer allegato.
-
-## Uso
-- Barra del titolo (una sola riga): **File** | schede (tutto lo spazio disponibile) | icone **Stampa…**, **Stampa subito**, **STAMPA TUTTO** | riduci / massimizza / chiudi.
-- Menu **File**: Apri, Chiudi scheda / tutte, Stampa…, Stampa subito, STAMPA TUTTO, Stampante, Pagine per foglio, **Visualizzazione pagine** (mini anteprime / pagine affiancate), Schermo intero, **Info**, Esci.
-- **Stampa…** (Ctrl+P): anteprima dettagliata (1, 2, 4, 6, 9, 16 pagine per foglio), copie, fascicola, intervallo, scala, rotazione, centratura, colore con luminosità e contrasto.
-- **Stampa subito** (Ctrl+Maiusc+P): scheda corrente con le ultime impostazioni, senza anteprima. Parte dopo 2 secondi e intanto compare, piccolino sotto il tasto **Stampa subito**, il riepilogo di cosa sta stampando (pagine, fogli per copia, copie, totale fogli, stampante) con **Annulla**, utile se il tasto è stato premuto per sbaglio.
-- **Stampa…** e **STAMPA TUTTO** partono subito, senza attendere i 2 secondi.
-- **STAMPA TUTTO**: tutte le schede aperte, ognuna per intero, in sequenza, con un solo messaggio di conferma. La finestra è più grande e mostra subito **schede, pagine totali, fogli per copia, copie e totale fogli da stampare**.
-- **Stampa a gruppo**: si trova nella finestra **STAMPA TUTTO** (sezione "Stampa a gruppo"); togliendo la spunta a **Fascicola** nella finestra di stampa i fogli escono gia' raggruppati. Si scelgono per ogni scheda le pagine da stampare (es. `1` nella prima, `3` nella seconda) e si preme **STAMPA A GRUPPO**: le pagine di file diversi finiscono nello stesso lavoro e, con 2 pagine per foglio (**AFFIANCA 2 PAGINE**), anche sullo stesso foglio.
-- **Preferenze del driver**: scegliendo la stampante, colore (colori/bianco e nero), carta e orientamento seguono le preferenze predefinite del driver; nella finestra compare il riepilogo (es. BIANCO E NERO · FRONTE/RETRO).
-- Molti PDF: Ctrl+Tab / Ctrl+Maiusc+Tab cambiano scheda, Ctrl+W la chiude, clic con la rotellina sulla scheda la chiude, rotellina del mouse sulla barra scorre le schede.
-- **Mini anteprime delle pagine**: colonna a sinistra del documento con tutte le pagine; clic su una miniatura per saltare a quella pagina, si aggiornano mentre scorri. Si mostra o nasconde da **File > Visualizzazione pagine**, dove si possono anche **affiancare 2 pagine** per volta (in quel caso si sfogliano a coppie).
-- F11 schermo intero · frecce / PagSu / PagGiu cambiano pagina · Ctrl+rotellina zoom · trascina i PDF nella finestra.
-- **Istanza unica**: se il programma e' gia' aperto, un altro PDF (doppio clic, "Apri con", riga di comando) si apre in una nuova scheda della stessa finestra, che torna in primo piano. Usa la porta locale 127.0.0.1:47653.
-- La finestra si apre sempre ingrandita. Ogni scheda ha la sua "x" di chiusura integrata (clic con la rotellina = chiudi).
-- Stampa...: scala **Adatta alla pagina**, **Dimensioni reali (100%)** oppure **Proporzione personalizzata** (25-200 %); con piu' pagine per foglio la scala e' automatica.
-- **Sposta la pagina (proporzione personalizzata)**: con **Proporzione personalizzata** la pagina si può spostare per centrarla come serve: trascina con il mouse l'anteprima a destra, oppure clicca su un punto dell'anteprima per centrare lì la pagina. I valori **X** e **Y** (in mm) si possono anche scrivere nella finestra e il pulsante **Centra** riporta tutto a 0. Lo spostamento vale per anteprima e stampa, e viene ricordato con le altre impostazioni.
-- **Testo selezionabile**: trascina il mouse sul testo della pagina, poi Ctrl+C (o tasto destro > Copia). Ctrl+A seleziona tutto il testo della pagina. I PDF scansionati (solo immagini) non hanno testo da selezionare.
-- Con il testo selezionato non si trascina piu' la pagina col mouse: usa rotellina e barre di scorrimento.
-- **Poster**: nella finestra di stampa, sezione *Poster*, si sceglie **2 × 2**, **3 × 3** o **4 × 4**: ogni pagina viene ingrandita e divisa su più fogli, con **sovrapposizione** (0-30 mm) per ritagliare e incollare i bordi. Il numero di fogli per copia è indicato nella finestra e nell'anteprima.
-- **Cerca aggiornamenti**: nella finestra Info (File > Info) il pulsante controlla l'ultima versione pubblicata e, se ce n'è una più recente, apre la pagina per scaricarla.
-- **Stampa...**: pulsante **Impostazioni driver stampante...** (proprieta' del driver: fronte/retro, vassoio, qualita', colore, finitura...). Le scelte del driver vengono usate nella stampa e ricordate per quella stampante; la carta dell'anteprima segue quella del driver.
-- **Colore, luminosita' e contrasto**: Colori / Automatico / Bianco e nero (che alla fine è scala di grigi), cursore Scuro-Chiaro e cursore **Contrasto** (meno contrasto = grigi più tenui, più contrasto = neri più decisi, utile per scansioni sbiadite; valgono per anteprima e stampa).
-- **Copie**: pulsanti - e + accanto al numero. Con piu' di una copia il programma chiede conferma ("Sicuro di voler stampare N copie del file?", oppure "...dei file aperti?" con STAMPA TUTTO).
-- **Fluidita'**: i PDF restano aperti in memoria; durante ridimensionamento e zoom la pagina non viene ridisegnata a ogni passo (si affina appena ti fermi); nell'anteprima di stampa i cursori chiaro/scuro e contrasto e la scelta del colore non ricompongono il foglio.
-- **Strumenti** (accanto alle icone di stampa): **Seleziona testo** (T) e **Sposta la pagina con il mouse** (H, trascinando la pagina).
-- **Ricerca nel PDF**: campo "Cerca nel PDF" nella barra in basso (Ctrl+F). Invio = risultato successivo, Maiusc+Invio = precedente; i risultati sono evidenziati in giallo (quello corrente in arancione) e la ricerca passa da una pagina all'altra.
-- **STAMPA TUTTO**: se sono impostate piu' copie, avvisa (in stampatello) con totale di fogli e chiede se correggere a 1 copia per file (Si), mantenere le impostazioni (No) o annullare.
-- **Finestra**: si sposta trascinando qualsiasi spazio libero della barra in alto (anche tra le schede e accanto all'icona); doppio clic sulla barra = ingrandisci/ripristina. Le stampanti sono elencate in ordine alfabetico.
-- **Impostazioni** (File > Impostazioni..., Ctrl+,): finestra con due sezioni, Generale (apri sempre in secondo piano, avvia ingrandita, strumento e vista iniziali, **lingua della finestra** (Italiano o English), **pagine all'avvio**: mini anteprime a sinistra, pagine affiancate oppure come al precedente avvio con salvataggio automatico) e Stampa (stampante, copie, pagine per foglio, colore, conferma con piu' copie). Si salvano con "Salva" nel file settings.json.
-- **In secondo piano**: con l'opzione attiva (anche da File > Apri sempre in secondo piano) la finestra parte senza prendere il focus e i PDF aperti da un secondo avvio si aggiungono come schede senza portarla davanti.
-- **Intervallo personalizzato**: si possono ripetere le pagine, per esempio `1,1` (pagina 1 due volte, utile con 2 su 1), `2x3` (pagina 2 tre volte) o `1-3x2` (ogni pagina due volte).
-- **Schede**: la barra di scorrimento compare sotto le schede solo quando sono troppe.
-
-## Se vuoi contribuire al mio lavoro ti lascio in basso il pulsante per contribuire anche con una piccola donazione simbolica visto il tempo che ti farò risparmiare per stampare grossi quantitativi di pdf ;-)
+Se vuoi contribuire al mio lavoro ti lascio in basso il pulsante per contribuire anche con una piccola donazione simbolica visto il tempo che ti farò risparmiare per stampare grossi quantitativi di pdf ;-)
 
 [![Donate via PayPal](https://img.shields.io/badge/Donate-PayPal-blue.svg?logo=paypal)](https://paypal.me/PeppeCP)
 
+
+## ✨ Funzionalità principali
+
+### 📚 Lettura e gestione dei PDF
+- Apertura di più documenti PDF contemporaneamente tramite schede.
+- Interfaccia compatta con barra superiore dedicata ai documenti e ai comandi principali.
+- Apertura dei PDF tramite trascinamento direttamente nella finestra.
+- Supporto per documenti protetti da password.
+- Richiesta della password all'apertura e gestione degli errori di autenticazione.
+- Chiusura delle singole schede o di tutti i documenti.
+- Riordino delle schede tramite trascinamento.
+- Numerazione delle schede quando i documenti aperti sono numerosi.
+- Apertura dei PDF in una nuova scheda anche tramite doppio clic, comando Apri con o riga di comando.
+- Gestione a istanza unica: i nuovi documenti vengono inseriti nella finestra già aperta.
+- Possibilità di aprire i documenti in secondo piano senza interrompere il lavoro corrente.
+
+### 🔎 Navigazione e strumenti di visualizzazione
+- Miniature di tutte le pagine nella colonna laterale.
+- Navigazione diretta tramite clic sulle miniature.
+- Aggiornamento automatico delle anteprime durante lo scorrimento.
+- Visualizzazione di due pagine affiancate.
+- Ricerca del testo all'interno del PDF con evidenziazione dei risultati.
+- Navigazione tra i risultati di ricerca, anche tra pagine differenti.
+- Selezione e copia del testo contenuto nei PDF.
+- Supporto alla selezione tramite mouse e tastiera.
+- Strumento mano per spostare liberamente la pagina.
+- Zoom tramite rotellina del mouse.
+- Navigazione tramite frecce direzionali, PagSu e PagGiu.
+- Scorrimento continuo tra le pagine con mouse e touchpad.
+- Modalità schermo intero.
+
+### 🖨️ Stampa avanzata
+Una delle caratteristiche più complete di PDF Reader CP è il sistema di stampa, pensato anche per chi deve elaborare numerosi documenti ogni giorno.
+
+- Stampa del documento corrente.
+- Stampa immediata con le ultime impostazioni utilizzate.
+- Stampa di tutti i PDF aperti con un unico comando (**STAMPA TUTTO**).
+- Anteprima dettagliata prima della stampa.
+- Numero di copie personalizzabile.
+- Stampa fascicolata o non fascicolata.
+- Intervallo di pagine personalizzato.
+- Modalità **Escludi**, per stampare tutte le pagine tranne quelle selezionate.
+- Possibilità di ripetere le pagine all'interno dello stesso intervallo.
+- Supporto a espressioni come `1,1`, `2x3` e `1-3x2`.
+- Disposizione di 1, 2, 4, 6, 9 o 16 pagine per foglio.
+- Stampa di poster con suddivisione in 2×2, 3×3 o 4×4 fogli.
+- Sovrapposizione regolabile dei bordi per facilitare il ritaglio e l'assemblaggio dei poster.
+- Adattamento automatico alla pagina.
+- Stampa a dimensioni reali (100%).
+- Proporzione personalizzata dal 25% al 200%.
+- Rotazione e centratura della pagina.
+- Spostamento personalizzato sull'asse X e Y, con valori espressi in millimetri.
+- Posizionamento tramite trascinamento o clic direttamente sull'anteprima.
+- Pulsante per ripristinare il centraggio.
+
+### 🗂️ STAMPA TUTTO e stampa a gruppo
+Una funzione particolarmente utile per chi deve stampare grandi quantitativi di documenti differenti.
+
+- Stampa sequenziale di tutti i PDF aperti.
+- Riepilogo immediato di schede, pagine totali, fogli per copia, numero di copie e totale fogli.
+- Visualizzazione delle informazioni relative alla stampante e alla modalità colore.
+- Stampa rispettando l'ordine delle schede.
+- Possibilità di modificare le impostazioni prima di avviare il lavoro.
+- Opzione per utilizzare una copia per ciascun documento.
+- **Stampa a gruppo:** possibilità di selezionare pagine specifiche da documenti differenti e unirle nello stesso lavoro di stampa.
+- Possibilità di affiancare due pagine provenienti anche da PDF differenti sullo stesso foglio.
+- Gestione delle stampe fascicolate e non fascicolate.
+
+### ⚡ Stampa in background
+- La finestra di stampa si chiude automaticamente dopo l'avvio.
+- I lavori vengono avviati in background.
+- Possibilità di continuare a utilizzare il programma durante la stampa.
+- Indicatore di avanzamento con informazioni su fogli e documenti.
+- Pulsante per annullare un lavoro ancora in elaborazione.
+- Possibilità di avviare più lavori senza dover attendere il completamento di quello precedente.
+
+### 📄 Salva in PDF
+PDF Reader CP integra una funzione di esportazione PDF senza necessità di utilizzare stampanti virtuali.
+
+Sono disponibili due modalità:
+
+**1. Testo selezionabile – pagine originali**
+- Crea un nuovo PDF copiando le pagine originali.
+- Mantiene il testo selezionabile e ricercabile.
+- Conserva font e immagini originali.
+- Evita la rasterizzazione delle pagine.
+- Genera normalmente file più leggeri.
+- Rispetta intervalli, esclusioni, ordine e copie.
+
+**2. PDF identico alla stampa**
+- Esporta il risultato come immagine delle pagine stampate.
+- Rispetta pagine per foglio e modalità poster.
+- Applica scala, rotazione, colore, luminosità e contrasto.
+- Mostra l'avanzamento durante le elaborazioni più lunghe.
+- Consente di annullare l'operazione.
+
+Non è necessario installare Microsoft Print to PDF o altre stampanti virtuali.
+
+### 🎨 Colore, luminosità e contrasto
+- Stampa a colori.
+- Modalità automatica.
+- Bianco e nero (scala di grigi).
+- Regolazione della luminosità tramite cursore Scuro/Chiaro.
+- Regolazione indipendente del contrasto.
+- Anteprima aggiornata con le impostazioni selezionate.
+- Pulsante per azzerare luminosità e contrasto.
+
+Particolarmente utile per migliorare la leggibilità delle scansioni sbiadite o con contrasto insufficiente.
+
+### ⚙️ Gestione delle stampanti
+- Elenco delle stampanti installate nel sistema, ordinato alfabeticamente.
+- Selezione della stampante da utilizzare.
+- Accesso alle proprietà e alle impostazioni avanzate del driver.
+- Supporto alle preferenze del driver, tra cui fronte/retro, vassoi, qualità, colore e finitura.
+- Utilizzo delle impostazioni predefinite della stampante.
+- Riepilogo delle principali opzioni, come colore e fronte/retro.
+- Memorizzazione delle preferenze per ciascuna stampante.
+
+### 🔧 Impostazioni personalizzabili
+La finestra Impostazioni consente di configurare il comportamento del programma.
+
+**Generale**
+- Lingua italiana o inglese.
+- Avvio della finestra ingrandita.
+- Apertura in secondo piano.
+- Scelta dello strumento iniziale.
+- Scelta della visualizzazione iniziale.
+- Miniature, pagine affiancate o ripristino dell'ultima visualizzazione utilizzata.
+- Salvataggio automatico delle preferenze.
+
+**Stampa**
+- Stampante predefinita.
+- Numero di copie.
+- Pagine per foglio.
+- Modalità colore.
+- Conferma prima della stampa di più copie.
+- Scelta tra ultime impostazioni utilizzate e impostazioni predefinite personali.
+- Ripristino delle impostazioni standard all'avvio, con possibilità di disattivarlo.
+
+Le preferenze vengono salvate nel file `settings.json`.
+
+### ⌨️ Scorciatoie da tastiera
+
+| Combinazione | Funzione |
+|---|---|
+| `Ctrl + O` | Apri PDF |
+| `Ctrl + P` | Stampa con anteprima |
+| `Ctrl + Shift + P` | Stampa subito |
+| `Ctrl + F` | Cerca nel PDF |
+| `Ctrl + Tab` | Scheda successiva |
+| `Ctrl + Shift + Tab` | Scheda precedente |
+| `Ctrl + W` | Chiudi scheda |
+| `Ctrl + ,` | Impostazioni |
+| `Ctrl + C` | Copia testo selezionato |
+| `Ctrl + A` | Seleziona tutto il testo della pagina |
+| `F11` | Schermo intero |
+| `Frecce / PagSu / PagGiu` | Navigazione tra le pagine |
+| `Ctrl + rotellina` | Zoom |
+
+Altri comandi sono disponibili direttamente nei menu e nelle barre degli strumenti.
+
+### 🚀 Prestazioni e usabilità
+- PDF mantenuti in memoria per una navigazione più fluida.
+- Ridisegno delle pagine ottimizzato durante zoom e ridimensionamento.
+- Anteprima di stampa ottimizzata per evitare ricalcoli inutili.
+- Finestre di dialogo spostabili liberamente.
+- Barra delle schede con scorrimento automatico quando necessario.
+- Interfaccia compatta e organizzata.
+- Finestra principale avviata ingrandita.
+
+## 🆕 Novità della versione 3.9
+- **Attesa solo per Stampa subito**: **Stampa subito** parte dopo 2 secondi e intanto compare, piccolino subito sotto il tasto (in alto a destra), il riepilogo di cosa sta per stampare: pagine, fogli per copia e copie, totale fogli e stampante, con il pulsante **Annulla** se il tasto è stato premuto per sbaglio.
+- **Stampa…** e **STAMPA TUTTO** (e la stampa a gruppo) partono subito, senza attendere i 2 secondi.
+- In basso a destra resta il piccolo avviso con l'avanzamento e **Annulla** delle stampe già partite.
+
+## 🆕 Novità della versione 3.8
+- **Corretto l'avvio ingrandito**: con «Avvia sempre ingrandita» la finestra ora si apre già ingrandita fin dal primo istante, senza ridimensionamenti visibili, come i programmi compilati con altri linguaggi.
+- La finestra non ripristina più una dimensione salvata che poteva ignorare l'opzione di avvio ingrandito.
+
+## 🆕 Novità della versione 3.7
+- Salvataggio in PDF con mantenimento del testo selezionabile e ricercabile.
+- Copia delle pagine originali senza rasterizzazione.
+- Esportazione alternativa come immagine identica alla stampa.
+- Miglioramenti alla gestione della stampa multipla.
+- Supporto ai PDF protetti da password.
+- Miglioramenti alla gestione delle finestre e delle operazioni in background.
+
+## 💻 Requisiti
+- Windows 10 / Windows 11 a 64 bit.
+- Libreria PDFium, scaricata automaticamente durante la compilazione.
+- Stampante installata nel sistema per utilizzare le funzioni di stampa.
+
+## 📥 Installazione e compilazione
+
+**Metodo 1 – Creazione dell'installer direttamente su Windows**
+
+1. Installa Rust da https://rustup.rs
+2. Scarica o clona il repository.
+3. Esegui `build.bat`.
+4. Lo script scarica automaticamente PDFium e Inno Setup, se necessari.
+5. Al termine troverai l'installer nella cartella `dist`.
+
+**Metodo 2 – Compilazione tramite GitHub Actions**
+
+1. Carica il progetto su GitHub.
+2. Apri la sezione Actions.
+3. Seleziona il workflow **Crea installer**.
+4. Avvia Run workflow.
+5. Scarica l'installer dagli Artifacts al termine della compilazione.
+
+Il workflow può anche allegare automaticamente l'installer alla release quando viene indicato un tag di versione.
+
+## 🌍 Open Source
+PDF Reader CP è un progetto sviluppato da Peppe CP con il supporto dell'intelligenza artificiale.
+
+Il progetto nasce con l'obiettivo di mettere a disposizione uno strumento pratico e completo per la lettura e soprattutto la gestione della stampa di documenti PDF, riducendo i tempi di lavoro e semplificando le operazioni ripetitive.
+
+Repository GitHub:
 https://github.com/gsepp86/Pdf-Reader-CP
-- **STAMPA TUTTO**: passando il mouse sull'icona si vede subito il **totale delle copie** (pagine, fogli per copia, copie e fogli da stampare). La finestra chiede sempre "STAMPARE CON LE IMPOSTAZIONI ATTUALI?" con il riepilogo grande (schede, pagine totali, fogli per copia, copie, totale fogli, stampante, colore), la sezione **Stampa a gruppo** e i pulsanti **STAMPA**, **AFFIANCA 2 PAGINE**, **CAMBIA** (apre le impostazioni di stampa: con **STAMPA TUTTO** stampa tutte le schede con le nuove impostazioni) e **ANNULLA**. Se sono impostate piu' copie compare anche **1 COPIA PER FILE**.
-- **Cambio pagina scorrendo**: con la rotella, il touchpad o lo strumento mano, arrivati in fondo alla pagina si continua sulla successiva (e in alto sulla precedente), senza cliccare i pulsanti.
-- **Schede tante**: quando non entrano nella barra compaiono piccoli numeri 1, 2, 3... sotto ogni scheda.
-- **Finestra di stampa**: la colonna delle impostazioni (compreso il cursore Scuro-Chiaro in "Colore e luminosita'") usa piu' altezza e ha una barra di scorrimento visibile se serve.
-- **Stampa in background**: cliccando **Stampa** la finestra si chiude e l'invio parte da solo dopo 2 secondi, cosi' nel frattempo puoi passare a un'altra scheda o avviare altre stampe (i lavori procedono insieme). In basso a destra compaiono un piccolo cerchio di caricamento con l'avanzamento (fogli e schede) e il pulsante **Annulla** per fermare una stampa se qualcosa non va; spariscono quando il lavoro e' in coda nella stampante.
-- **Schede spostabili**: trascina una scheda per cambiarne la posizione; STAMPA TUTTO stampa le schede nell'ordine in cui sono disposte.
-- **Contorno grigio scuro** attorno alla finestra.
-- **Impostazioni di stampa all'avvio** (Impostazioni > Stampa): si sceglie tra *ultime impostazioni utilizzate* e *le mie impostazioni predefinite* (stampante, copie, colore e funzioni del driver come il fronte/retro). All'avvio il programma ripristina sempre la stampa standard (1 pagina per foglio, tutte le pagine, scala adatta, 1 copia) e usa le impostazioni predefinite del driver della stampante, per esempio il fronte/retro se e' impostato come predefinito nel driver (si possono disattivare entrambe le opzioni).
-- Il contorno della finestra e' grigio scuro.
-- **PDF protetti da password**: all'apertura compare la richiesta della password (con messaggio se e' errata); piu' file protetti si aprono uno dopo l'altro.
-- **Finestre spostabili**: stampa, impostazioni, info e le altre finestre si trascinano dove vuoi (si aprono al centro la prima volta).

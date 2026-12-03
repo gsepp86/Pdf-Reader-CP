@@ -1,12 +1,46 @@
 # Novità
 
-## PDF Reader CP 3.5
+## PDF Reader CP 3.9
 Programma opensource progettato da Peppe CP con l'aiuto della IA.
 
 ### Novità
 - **Attesa solo per Stampa subito**: **Stampa subito** parte dopo 2 secondi e intanto compare, piccolino subito sotto il tasto (in alto a destra), il riepilogo di cosa sta per stampare: pagine, fogli per copia e copie, totale fogli e stampante, con il pulsante **Annulla** se il tasto è stato premuto per sbaglio.
 - **Stampa…** e **STAMPA TUTTO** (e la stampa a gruppo) partono subito, senza attendere i 2 secondi.
 - In basso a destra resta il piccolo avviso con l'avanzamento e **Annulla** delle stampe già partite.
+- Versione del programma portata alla 3.9.
+
+## PDF Reader CP 3.8
+Programma opensource progettato da Peppe CP con l'aiuto della IA.
+
+### Novità
+- **Corretto l'avvio ingrandito**: selezionando **Avvia sempre ingrandita** in *Impostazioni > Generale*, la finestra ora si apre già ingrandita fin dal primo istante, senza che venga prima mostrata ridotta e poi allargata.
+- La finestra non ripristina più una dimensione salvata da una sessione precedente che poteva ignorare l'opzione di avvio ingrandito.
+- Versione del programma portata alla 3.8.
+
+## PDF Reader CP 3.7
+Programma opensource progettato da Peppe CP con l'aiuto della IA.
+
+### Novità
+- **Testo selezionabile nel PDF salvato**: in **Stampa…** c'è la nuova opzione **Testo selezionabile (pagine originali)**, attiva di default. Con «Salva in PDF…» le pagine vengono copiate così come sono (con PDFium) in un nuovo PDF: il testo resta **selezionabile e ricercabile**, i font e le immagini originali restano intatti e il file è molto più leggero di un PDF immagine.
+- Vengono rispettati intervallo pagine (compreso **Escludi**), ordine delle pagine e copie; il PDF con testo è un foglio per pagina, senza riduzioni o ritocchi.
+- Togliendo la spunta (o con più pagine per foglio, poster attivo, scala personalizzata o colore/luminosità/contrasto) il PDF viene salvato come immagine identica alla stampa, come nella versione 3.6; la finestra spiega quale dei due modi viene usato.
+- Versione del programma portata alla 3.7.
+
+## PDF Reader CP 3.6
+Programma opensource progettato da Peppe CP con l'aiuto della IA.
+
+### Novità
+- **Salva in PDF**: nella finestra **Stampa…** c'è il nuovo tasto **Salva in PDF…**. Invece di mandare il lavoro alla stampante, il programma chiede dove salvare il file e crea un PDF con gli stessi fogli dell'anteprima: stesse pagine (compreso **Escludi**), pagine per foglio, poster, scala, rotazione, colore, luminosità e contrasto, copie.
+- Non serve il driver **Microsoft Print to PDF** né una stampante virtuale (funziona anche senza stampanti installate): il PDF viene scritto direttamente dal programma, a 300 dpi, ed è pronto da archiviare, inviare o stampare in un secondo momento.
+- Durante il salvataggio compare l'avanzamento in basso a destra (con **Annulla**) e alla fine un messaggio con il nome del file creato.
+- Versione del programma portata alla 3.6.
+
+## PDF Reader CP 3.5
+Programma opensource progettato da Peppe CP con l'aiuto della IA.
+
+### Novità
+- **Stampa tutte le pagine tranne alcune**: in **Stampa… > Intervallo pagine** c'è il nuovo modo **Escludi**: si scrivono le pagine da saltare (per esempio `3,4` oppure `3-4`) e tutte le altre vengono stampate, con l'indicazione immediata di quante pagine usciranno. Vale anche per **Stampa subito** e **STAMPA TUTTO**, e viene ricordato con le altre impostazioni.
+- **Azzera luminosità e contrasto**: nella sezione *Colore, luminosità e contrasto* un solo tasto riporta a zero il cursore Scuro-Chiaro e quello del Contrasto.
 - Versione del programma portata alla 3.5.
 
 ## PDF Reader CP 3.4
