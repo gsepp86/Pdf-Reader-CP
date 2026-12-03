@@ -1,4 +1,4 @@
-# PDF Reader CP 3.9
+# PDF Reader CP 3.10
 
 **Lettore PDF avanzato con gestione multi-scheda e strumenti professionali di stampa.**
 
@@ -87,6 +87,8 @@ Una funzione particolarmente utile per chi deve stampare grandi quantitativi di 
 - I lavori vengono avviati in background.
 - Possibilità di continuare a utilizzare il programma durante la stampa.
 - Indicatore di avanzamento con informazioni su fogli e documenti.
+- Attesa di **3 secondi** per **Stampa subito**, con il riepilogo e il pulsante **ANNULLA** ben visibili vicino al tasto.
+- Pulsante **Non mostrare più** nell'avviso (o l'opzione in *Impostazioni > Conferme*): senza avviso la stampa parte subito.
 - Pulsante per annullare un lavoro ancora in elaborazione.
 - Possibilità di avviare più lavori senza dover attendere il completamento di quello precedente.
 
@@ -183,6 +185,11 @@ Altri comandi sono disponibili direttamente nei menu e nelle barre degli strumen
 - Barra delle schede con scorrimento automatico quando necessario.
 - Interfaccia compatta e organizzata.
 - Finestra principale avviata ingrandita.
+
+## 🆕 Novità della versione 3.10
+- **Avviso di «Stampa subito» più visibile e più lungo**: il riepilogo che compare sotto il tasto ora è più grande e chiaro, con il conto alla rovescia e un pulsante **ANNULLA** in evidenza; il tempo per annullare passa da 2 a **3 secondi**.
+- **Pulsante «Non mostrare più»**: nell'avviso c'è il nuovo pulsante per non mostrare più l'attesa nelle stampe successive. La stampa parte subito, senza aspettare ogni volta: utile quando le schede aperte sono tante e si stampa spesso.
+- Premendolo, anche la stampa già in attesa parte subito; l'avviso si riattiva da **Impostazioni > Conferme** (*Mostra l'avviso di annullamento per 3 secondi prima di «Stampa subito»*).
 
 ## 🆕 Novità della versione 3.9
 - **Attesa solo per Stampa subito**: **Stampa subito** parte dopo 2 secondi e intanto compare, piccolino subito sotto il tasto (in alto a destra), il riepilogo di cosa sta per stampare: pagine, fogli per copia e copie, totale fogli e stampante, con il pulsante **Annulla** se il tasto è stato premuto per sbaglio.

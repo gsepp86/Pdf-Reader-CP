@@ -1,4 +1,4 @@
-// PDF Reader CP 3.9 - Programma opensource progettato da Peppe CP con l'aiuto della IA.
+// PDF Reader CP 3.10 - Programma opensource progettato da Peppe CP con l'aiuto della IA.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use eframe::egui::{self, Button, Color32, RichText, Vec2};
 use pdfium_render::prelude::*;
@@ -13,8 +13,9 @@ const A4: (f32, f32) = (595.0, 842.0); // punti (1/72")
 const ICON: &[u8] = include_bytes!("../assets/icon.png");
 const DONATE_URL: &str = "https://paypal.me/PeppeCP";
 const GITHUB_URL: &str = "https://github.com/gsepp86/Pdf-Reader-CP";
-const VERSION: &str = "3.9";
+const VERSION: &str = "3.10";
 const NUPS: [u32; 6] = [1, 2, 4, 6, 9, 16]; // pagine per foglio
+const QUICK_SECS: u64 = 3; // secondi in cui si puo' annullare la stampa subito prima che parta
 
 // ---------- impostazioni di stampa (salvate: servono a "Stampa subito") ----------
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq)]
@@ -56,13 +57,16 @@ impl PrintPrefs {
 
 #[derive(Serialize, Deserialize, Clone, PartialEq)]
 #[serde(default)]
-struct Settings { printer: String, copies: u32, collate: bool, sel: PageSel, custom: String, except: String, pdf_text: bool, scale: ScaleMode, pct: u32, shift_x: f32, shift_y: f32, rotate: bool, center: bool, nup: u32, poster: u32, poster_overlap: u32, border: bool, color: ColorMode, bright: i32, contrast: i32, drv_printer: String, drv_mode: String, background: bool, start_max: bool, start_pan: bool, fit_page: bool, ask_copies: bool, start_mode: StartMode, reset_std: bool, use_driver_defaults: bool, view: PageView, thumb_on: bool, facing: bool, lang: Lang, mine: PrintPrefs }
+struct Settings { printer: String, copies: u32, collate: bool, sel: PageSel, custom: String, except: String, pdf_text: bool, scale: ScaleMode, pct: u32, shift_x: f32, shift_y: f32, rotate: bool, center: bool, nup: u32, poster: u32, poster_overlap: u32, border: bool, color: ColorMode, bright: i32, contrast: i32, drv_printer: String, drv_mode: String, background: bool, start_max: bool, start_pan: bool, fit_page: bool, ask_copies: bool, start_mode: StartMode, reset_std: bool, use_driver_defaults: bool, view: PageView, thumb_on: bool, facing: bool, lang: Lang, quick_wait: bool, mine: PrintPrefs }
 impl Default for Settings {
     fn default() -> Self {
-        Self { printer: String::new(), copies: 1, collate: true, sel: PageSel::All, custom: "1-".into(), except: String::new(), pdf_text: true, scale: ScaleMode::Fit, pct: 100, shift_x: 0.0, shift_y: 0.0, rotate: true, center: true, nup: 1, poster: 0, poster_overlap: 0, border: true, color: ColorMode::Color, bright: 0, contrast: 0, drv_printer: String::new(), drv_mode: String::new(), background: false, start_max: true, start_pan: false, fit_page: false, ask_copies: true, start_mode: StartMode::Last, reset_std: true, use_driver_defaults: true, view: PageView::Thumbs, thumb_on: true, facing: false, lang: Lang::It, mine: PrintPrefs::default() }
+        Self { printer: String::new(), copies: 1, collate: true, sel: PageSel::All, custom: "1-".into(), except: String::new(), pdf_text: true, scale: ScaleMode::Fit, pct: 100, shift_x: 0.0, shift_y: 0.0, rotate: true, center: true, nup: 1, poster: 0, poster_overlap: 0, border: true, color: ColorMode::Color, bright: 0, contrast: 0, drv_printer: String::new(), drv_mode: String::new(), background: false, start_max: true, start_pan: false, fit_page: false, ask_copies: true, start_mode: StartMode::Last, reset_std: true, use_driver_defaults: true, view: PageView::Thumbs, thumb_on: true, facing: false, lang: Lang::It, quick_wait: true, mine: PrintPrefs::default() }
     }
 }
 impl Settings {
+    /// Quand'è che parte la stampa subito: tra `QUICK_SECS` secondi (per poter annullare) oppure subito,
+    /// se l'avviso e' stato tolto con «Non mostrare piu'» o in Impostazioni > Conferme.
+    fn quick_start(&self) -> Instant { if self.quick_wait { Instant::now() + Duration::from_secs(QUICK_SECS) } else { Instant::now() } }
     /// Politica di avvio per la stampa: ultime impostazioni o "le mie predefinite"; poi ripristino della stampa standard
     /// (1 su 1, tutte le pagine, scala adatta) e delle impostazioni predefinite del driver (es. fronte/retro).
     fn apply_startup(&mut self, printers: &[String]) {
@@ -986,7 +990,7 @@ impl App {
     }
 
     /// Avvia la stampa delle schede indicate (nell'ordine dato). `all_pages` = true: tutte le pagine di ogni scheda (STAMPA TUTTO).
-    /// Solo «Stampa subito» (`quick`) aspetta 2 secondi e mostra vicino al tasto un piccolo riepilogo con Annulla;
+    /// Solo «Stampa subito» (`quick`) aspetta `QUICK_SECS` secondi e mostra vicino al tasto un riepilogo con Annulla;
     /// le altre stampe partono subito.
     fn print_docs(&mut self, idx: &[usize], all_pages: bool, quick: bool) {
         if self.st.printer.is_empty() { err("Nessuna stampante selezionata"); return; }
@@ -998,7 +1002,8 @@ impl App {
         let total: usize = ids.iter().filter_map(|id| self.docs.iter().find(|d| d.id == *id))
             .map(|d| sheets_for(&st, d.id, &pages_for(&st, d.cur, d.sizes.len())).len() * c).sum();
         if total == 0 { err("Nessuna pagina da stampare con l'intervallo scelto"); return; }
-        self.task.push(PrintTask { ids, items: vec![], group: false, st, di: 0, job: None, sheets: vec![], order: vec![], pos: 0, area: (595.0, 842.0, 72.0), last: None, total, done: 0, cancel: false, quick, start: Instant::now() + if quick { Duration::from_secs(2) } else { Duration::ZERO }, pdf: None, pdf_pages: vec![], jpgs: HashMap::new() });
+        let start = if quick { st.quick_start() } else { Instant::now() };
+        self.task.push(PrintTask { ids, items: vec![], group: false, st, di: 0, job: None, sheets: vec![], order: vec![], pos: 0, area: (595.0, 842.0, 72.0), last: None, total, done: 0, cancel: false, quick, start, pdf: None, pdf_pages: vec![], jpgs: HashMap::new() });
     }
 
     /// SALVA IN PDF: compone gli stessi fogli della stampa (pagine, esclusioni, scala, colore, copie) e li
@@ -1166,7 +1171,7 @@ impl App {
                 self.toast(if t.pdf.is_some() { "Salvataggio in PDF annullato".into() } else { "Stampa annullata".into() });
                 continue;
             }
-            if now < t.start { // attesa di 2 secondi prima di iniziare: si puo' continuare a lavorare nel frattempo
+            if now < t.start { // attesa prima di iniziare: si puo' annullare o continuare a lavorare nel frattempo
                 wait = true;
                 kept.push(t);
                 continue;
@@ -1455,6 +1460,8 @@ impl App {
                 ui.group(|ui| {
                     ui.label(RichText::new(tr(l, "Conferme", "Confirmations")).strong().color(ACCENT));
                     ui.checkbox(&mut self.cfg.ask_copies, tr(l, "Chiedi conferma quando stampo più di una copia", "Ask for confirmation when printing more than one copy"));
+                    ui.checkbox(&mut self.cfg.quick_wait, tr(l, "Mostra l'avviso di annullamento per 3 secondi prima di «Stampa subito»", "Show the 3-second cancel notice before Quick print"))
+                        .on_hover_text(tr(l, "Si può togliere anche con «Non mostrare più» nell'avviso; senza avviso la stampa subito parte subito", "It can also be turned off with 'Don't show again' in the notice; without the notice Quick print starts immediately"));
                 });
             }
             ui.separator();
@@ -2270,35 +2277,52 @@ impl eframe::App for App {
             }
         }
         for k in cancel_print { if let Some(t) = self.task.get_mut(k) { t.cancel = true; } }
-        // ---- stampa subito: durante i 2 secondi di attesa, piccolo riepilogo vicino al tasto per poter annullare ----
+        // ---- stampa subito: durante i 3 secondi di attesa, riepilogo ben visibile vicino al tasto per poter annullare ----
         let mut cancel_quick: Option<usize> = None;
+        let mut skip_quick = false;
         let now_q = Instant::now();
         if let Some((k, t)) = self.task.iter().enumerate().find(|(_, t)| t.quick && t.pdf.is_none() && now_q < t.start) {
             let (nome, pagine) = self.docs.iter().find(|d| t.ids.first() == Some(&d.id))
                 .map(|d| (d.name.clone(), pages_for(&t.st, d.cur, d.sizes.len()).len())).unwrap_or((String::new(), 0));
             let c = t.st.copies.max(1);
             let fogli = t.total / c as usize;
+            let sec = (t.start - now_q).as_secs_f32().ceil() as u64;
             let r = self.quick_rect;
             let pos = if r.width() > 1.0 {
-                egui::pos2(r.right() - 252.0, r.bottom() + 4.0)
-            } else { egui::pos2(ctx.screen_rect().right() - 268.0, 46.0) };
+                egui::pos2((r.right() - 320.0).max(8.0), r.bottom() + 6.0)
+            } else { egui::pos2(ctx.screen_rect().right() - 336.0, 46.0) };
             egui::Area::new(egui::Id::new("quick_pending")).order(egui::Order::Foreground).fixed_pos(pos).show(ctx, |ui| {
-                egui::Frame::popup(ui.style()).show(ui, |ui| {
-                    ui.set_width(244.0);
-                    ui.label(RichText::new("STAMPA SUBITO").small().strong().color(ACCENT));
-                    ui.label(RichText::new(short(&nome, 36)).small());
+                egui::Frame::popup(ui.style()).fill(Color32::from_gray(255)).stroke(egui::Stroke::new(1.5_f32, ACCENT)).inner_margin(egui::Margin::symmetric(12.0, 10.0)).show(ui, |ui| {
+                    ui.set_width(308.0);
+                    ui.horizontal(|ui| {
+                        ui.add(egui::Spinner::new().size(20.0));
+                        ui.vertical(|ui| {
+                            ui.label(RichText::new("STAMPA SUBITO").strong().size(14.5).color(ACCENT));
+                            ui.label(RichText::new(if sec > 1 { format!("Puoi annullare tra {sec} secondi") } else { "Puoi annullare ancora per un istante".to_string() }).size(13.0));
+                        });
+                    });
+                    ui.add_space(2.0);
+                    ui.label(RichText::new(short(&nome, 40)).size(12.5));
                     ui.label(RichText::new(format!("{pagine} pagine · {fogli} fogli per copia × {c} {} = {} fogli", if c == 1 { "copia" } else { "copie" }, t.total)).small());
                     ui.label(RichText::new(format!("Sta inviando a «{}»", short(&t.st.printer, 36))).weak().small());
+                    ui.add_space(4.0);
                     ui.horizontal(|ui| {
-                        ui.add(egui::Spinner::new().size(14.0));
-                        ui.label(RichText::new("attesa di 2 secondi").weak().small());
-                        if ui.small_button("Annulla").on_hover_text("Annulla la stampa: se il tasto è stato premuto per sbaglio").clicked() { cancel_quick = Some(k); }
+                        if ui.add(Button::new(RichText::new("ANNULLA").strong().size(14.0).color(Color32::WHITE)).fill(ACCENT).min_size(Vec2::new(110.0, 32.0)))
+                            .on_hover_text("Annulla la stampa: se il tasto è stato premuto per sbaglio").clicked() { cancel_quick = Some(k); }
+                        if ui.add(Button::new(RichText::new("Non mostrare più").size(12.0)).min_size(Vec2::new(150.0, 24.0)))
+                            .on_hover_text("La stampa subito partirà senza questa attesa (si riattiva in Impostazioni > Conferme)").clicked() { skip_quick = true; }
                     });
                 });
             });
             ctx.request_repaint_after(Duration::from_millis(100));
         }
         if let Some(k) = cancel_quick { if let Some(t) = self.task.get_mut(k) { t.cancel = true; } }
+        if skip_quick {
+            self.st.quick_wait = false;
+            self.st.save();
+            for t in self.task.iter_mut() { if t.quick && Instant::now() < t.start { t.start = Instant::now(); } } // i lavori in attesa partono subito
+            self.toast("L'avviso della stampa subito non verrà più mostrato (si riattiva in Impostazioni > Conferme)".into());
+        }
         if !self.task.is_empty() { self.print_step(ctx); }
         if let Some(rx) = &self.upd_rx {
             match rx.try_recv() {

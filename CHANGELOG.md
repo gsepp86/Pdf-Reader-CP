@@ -1,5 +1,14 @@
 # Novità
 
+## PDF Reader CP 3.10
+Programma opensource progettato da Peppe CP con l'aiuto della IA.
+
+### Novità
+- **Avviso di «Stampa subito» più visibile e più lungo**: il riepilogo che compare sotto il tasto ora è più grande e chiaro, con il conto alla rovescia e un pulsante **ANNULLA** in evidenza; il tempo per annullare passa da 2 a **3 secondi**.
+- **Pulsante «Non mostrare più»**: nell'avviso c'è il nuovo pulsante per non mostrare più l'attesa nelle stampe successive. La stampa parte subito, senza aspettare ogni volta: utile quando le schede aperte sono tante e si stampa spesso.
+- Premendolo, anche la stampa già in attesa parte subito; l'avviso si riattiva da **Impostazioni > Conferme** (*Mostra l'avviso di annullamento per 3 secondi prima di «Stampa subito»*).
+- Versione del programma portata alla 3.10.
+
 ## PDF Reader CP 3.9
 Programma opensource progettato da Peppe CP con l'aiuto della IA.
 
