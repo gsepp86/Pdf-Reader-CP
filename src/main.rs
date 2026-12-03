@@ -1,4 +1,4 @@
-// PDF Reader CP 3.10 - Programma opensource progettato da Peppe CP con l'aiuto della IA.
+// PDF Reader CP 3.11 - Programma opensource progettato da Peppe CP con l'aiuto della IA.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use eframe::egui::{self, Button, Color32, RichText, Vec2};
 use pdfium_render::prelude::*;
@@ -13,7 +13,7 @@ const A4: (f32, f32) = (595.0, 842.0); // punti (1/72")
 const ICON: &[u8] = include_bytes!("../assets/icon.png");
 const DONATE_URL: &str = "https://paypal.me/PeppeCP";
 const GITHUB_URL: &str = "https://github.com/gsepp86/Pdf-Reader-CP";
-const VERSION: &str = "3.10";
+const VERSION: &str = "3.11";
 const NUPS: [u32; 6] = [1, 2, 4, 6, 9, 16]; // pagine per foglio
 const QUICK_SECS: u64 = 3; // secondi in cui si puo' annullare la stampa subito prima che parta
 
@@ -1566,197 +1566,199 @@ impl App {
             ui.horizontal_top(|ui| {
                 ui.spacing_mut().scroll = egui::style::ScrollStyle::solid(); // barra di scorrimento ben visibile quando serve
                 egui::ScrollArea::vertical().max_height(maxh).auto_shrink([true, true]).show(ui, |ui| {
-                    ui.vertical(|ui| {
-                        ui.set_width(400.0);
-                        ui.group(|ui| {
-                            ui.label(RichText::new("Stampante").strong().color(ACCENT));
-                            egui::ComboBox::from_id_salt("pr").width(350.0).selected_text(self.draft.printer.clone()).show_ui(ui, |ui| {
-                                for p in &self.printers { ui.selectable_value(&mut self.draft.printer, p.clone(), p); }
-                            });
-                            ui.horizontal(|ui| {
-                                if ui.add(Button::new("Impostazioni driver stampante…").min_size(Vec2::new(270.0, 34.0)))
-                                    .on_hover_text("Apre le proprietà del driver: fronte/retro, vassoio, qualità, colore, finitura...").clicked() { drv = true; }
-                                if !self.draft.drv_mode.is_empty() && ui.add(Button::new("Azzera").min_size(Vec2::new(70.0, 34.0))).on_hover_text("Torna alle impostazioni predefinite del driver").clicked() { drv_reset = true; }
-                            });
-                            if !self.draft.drv_mode.is_empty() { ui.label(RichText::new("Impostazioni del driver attive").weak()); }
-                            else { ui.label(RichText::new("Impostazioni predefinite del driver (es. fronte/retro)").weak()); }
-                            if let Some(p) = self.drv_info {
-                                let mut v = vec![if p.mono { "BIANCO E NERO" } else { "COLORI" }];
-                                if p.duplex { v.push("FRONTE/RETRO"); }
-                                if p.landscape { v.push("ORIZZONTALE"); }
-                                ui.label(RichText::new(format!("Preferenze del driver: {}", v.join(" · "))).weak().small());
-                            }
-                            ui.horizontal(|ui| {
-                                ui.label("Copie");
-                                if ui.add(Button::new(RichText::new("-").size(20.0)).min_size(Vec2::new(40.0, 34.0))).clicked() { self.draft.copies = self.draft.copies.saturating_sub(1).max(1); }
-                                ui.add(egui::DragValue::new(&mut self.draft.copies).range(1..=99));
-                                if ui.add(Button::new(RichText::new("+").size(20.0)).min_size(Vec2::new(40.0, 34.0))).clicked() { self.draft.copies = (self.draft.copies + 1).min(99); }
-                                ui.checkbox(&mut self.draft.collate, "Fascicola");
-                            });
-                        });
-                        ui.group(|ui| {
-                            ui.label(RichText::new(format!("Intervallo pagine · {n} totali")).strong().color(ACCENT));
-                            ui.horizontal_wrapped(|ui| {
-                                ui.radio_value(&mut self.draft.sel, PageSel::All, "Tutto");
-                                ui.radio_value(&mut self.draft.sel, PageSel::Current, "Corrente");
-                                ui.radio_value(&mut self.draft.sel, PageSel::Custom, "Personalizzato");
-                                ui.radio_value(&mut self.draft.sel, PageSel::Except, "Escludi")
-                                    .on_hover_text("Stampa tutte le pagine tranne quelle indicate (es. tranne la 3 e la 4)");
-                            });
-                            if self.draft.sel == PageSel::Custom {
-                                ui.text_edit_singleline(&mut self.draft.custom);
-                                ui.label(RichText::new("Esempi: 1-3, 5  ·  1,1 (pagina 1 due volte)  ·  2x3 (pagina 2 tre volte)").weak().small());
-                            }
-                            if self.draft.sel == PageSel::Except {
+                    ui.horizontal(|ui| {
+                        ui.vertical(|ui| {
+                            ui.set_width(400.0);
+                            ui.group(|ui| {
+                                ui.label(RichText::new("Stampante").strong().color(ACCENT));
+                                egui::ComboBox::from_id_salt("pr").width(350.0).selected_text(self.draft.printer.clone()).show_ui(ui, |ui| {
+                                    for p in &self.printers { ui.selectable_value(&mut self.draft.printer, p.clone(), p); }
+                                });
                                 ui.horizontal(|ui| {
-                                    ui.label("Tranne le pagine");
-                                    ui.add(egui::TextEdit::singleline(&mut self.draft.except).hint_text("3, 4").desired_width(170.0));
+                                    if ui.add(Button::new("Impostazioni driver stampante…").min_size(Vec2::new(270.0, 34.0)))
+                                        .on_hover_text("Apre le proprietà del driver: fronte/retro, vassoio, qualità, colore, finitura...").clicked() { drv = true; }
+                                    if !self.draft.drv_mode.is_empty() && ui.add(Button::new("Azzera").min_size(Vec2::new(70.0, 34.0))).on_hover_text("Torna alle impostazioni predefinite del driver").clicked() { drv_reset = true; }
                                 });
-                                ui.label(RichText::new("Esempi: 3,4  ·  3-4  ·  1-3, 7 ; le altre pagine si stampano normalmente. Vuoto = tutte le pagine.").weak().small());
-                                let keep = pages_for(&self.draft, self.docs[di].cur, n).len();
-                                ui.label(RichText::new(format!("Verranno stampate {keep} pagine su {n}")).weak().small());
-                            }
-                        });
-                        ui.group(|ui| {
-                            ui.label(RichText::new("Pagine per foglio e scala").strong().color(ACCENT));
-                            ui.horizontal(|ui| {
-                                ui.label("Pagine per foglio");
-                                egui::ComboBox::from_id_salt("nu").width(90.0).selected_text(format!("{} su 1", self.draft.nup)).show_ui(ui, |ui| {
-                                    for k in NUPS { ui.selectable_value(&mut self.draft.nup, k, format!("{k} su 1")); }
+                                if !self.draft.drv_mode.is_empty() { ui.label(RichText::new("Impostazioni del driver attive").weak()); }
+                                else { ui.label(RichText::new("Impostazioni predefinite del driver (es. fronte/retro)").weak()); }
+                                if let Some(p) = self.drv_info {
+                                    let mut v = vec![if p.mono { "BIANCO E NERO" } else { "COLORI" }];
+                                    if p.duplex { v.push("FRONTE/RETRO"); }
+                                    if p.landscape { v.push("ORIZZONTALE"); }
+                                    ui.label(RichText::new(format!("Preferenze del driver: {}", v.join(" · "))).weak().small());
+                                }
+                                ui.horizontal(|ui| {
+                                    ui.label("Copie");
+                                    if ui.add(Button::new(RichText::new("-").size(20.0)).min_size(Vec2::new(40.0, 34.0))).clicked() { self.draft.copies = self.draft.copies.saturating_sub(1).max(1); }
+                                    ui.add(egui::DragValue::new(&mut self.draft.copies).range(1..=99));
+                                    if ui.add(Button::new(RichText::new("+").size(20.0)).min_size(Vec2::new(40.0, 34.0))).clicked() { self.draft.copies = (self.draft.copies + 1).min(99); }
+                                    ui.checkbox(&mut self.draft.collate, "Fascicola");
                                 });
                             });
-                            ui.add_enabled_ui(self.draft.nup > 1, |ui| ui.checkbox(&mut self.draft.border, "Bordo attorno alle pagine"));
-                            ui.add_enabled_ui(self.draft.nup == 1, |ui| {
-                                ui.radio_value(&mut self.draft.scale, ScaleMode::Fit, "Adatta alla pagina");
-                                ui.radio_value(&mut self.draft.scale, ScaleMode::Actual, "Dimensioni reali (100%)");
-                                ui.horizontal(|ui| {
-                                    ui.radio_value(&mut self.draft.scale, ScaleMode::Custom, "Proporzione personalizzata");
-                                    ui.add_enabled(self.draft.scale == ScaleMode::Custom, egui::DragValue::new(&mut self.draft.pct).range(25..=200).suffix(" %"));
+                            ui.group(|ui| {
+                                ui.label(RichText::new(format!("Intervallo pagine · {n} totali")).strong().color(ACCENT));
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.radio_value(&mut self.draft.sel, PageSel::All, "Tutto");
+                                    ui.radio_value(&mut self.draft.sel, PageSel::Current, "Corrente");
+                                    ui.radio_value(&mut self.draft.sel, PageSel::Custom, "Personalizzato");
+                                    ui.radio_value(&mut self.draft.sel, PageSel::Except, "Escludi")
+                                        .on_hover_text("Stampa tutte le pagine tranne quelle indicate (es. tranne la 3 e la 4)");
                                 });
-                                if self.draft.scale == ScaleMode::Custom {
+                                if self.draft.sel == PageSel::Custom {
+                                    ui.text_edit_singleline(&mut self.draft.custom);
+                                    ui.label(RichText::new("Esempi: 1-3, 5  ·  1,1 (pagina 1 due volte)  ·  2x3 (pagina 2 tre volte)").weak().small());
+                                }
+                                if self.draft.sel == PageSel::Except {
                                     ui.horizontal(|ui| {
-                                        ui.label("Sposta la pagina");
-                                        ui.add(egui::DragValue::new(&mut self.draft.shift_x).speed(0.5).range(-300.0..=300.0).prefix("X ").suffix(" mm"))
-                                            .on_hover_text("Spostamento orizzontale: positivo a destra, negativo a sinistra");
-                                        ui.add(egui::DragValue::new(&mut self.draft.shift_y).speed(0.5).range(-300.0..=300.0).prefix("Y ").suffix(" mm"))
-                                            .on_hover_text("Spostamento verticale: positivo in basso, negativo in alto");
-                                        if ui.add(Button::new("Centra").min_size(Vec2::new(56.0, 22.0)))
-                                            .on_hover_text("Riporta la pagina al centro del foglio (X 0, Y 0)").clicked() {
-                                            self.draft.shift_x = 0.0; self.draft.shift_y = 0.0;
-                                        }
+                                        ui.label("Tranne le pagine");
+                                        ui.add(egui::TextEdit::singleline(&mut self.draft.except).hint_text("3, 4").desired_width(170.0));
                                     });
-                                    ui.label(RichText::new("Puoi spostare la pagina anche trascinando con il mouse l'anteprima a destra; un clic centra la pagina nel punto scelto.").weak().small());
+                                    ui.label(RichText::new("Esempi: 3,4  ·  3-4  ·  1-3, 7 ; le altre pagine si stampano normalmente. Vuoto = tutte le pagine.").weak().small());
+                                    let keep = pages_for(&self.draft, self.docs[di].cur, n).len();
+                                    ui.label(RichText::new(format!("Verranno stampate {keep} pagine su {n}")).weak().small());
                                 }
                             });
-                            ui.checkbox(&mut self.draft.rotate, "Ruota automaticamente");
-                            ui.checkbox(&mut self.draft.center, "Centra automaticamente");
-                        });
-                        ui.group(|ui| {
-                            ui.label(RichText::new("Poster (una pagina su più fogli)").strong().color(ACCENT));
-                            ui.horizontal(|ui| {
-                                ui.label("Ingrandisci su");
-                                egui::ComboBox::from_id_salt("po").width(190.0)
-                                    .selected_text(if self.draft.poster < 2 { "Disattivato".to_string() } else { format!("{} × {} ({} fogli)", self.draft.poster, self.draft.poster, self.draft.poster * self.draft.poster) })
-                                    .show_ui(ui, |ui| {
-                                        ui.selectable_value(&mut self.draft.poster, 0, "Disattivato");
-                                        for g in [2u32, 3, 4] { ui.selectable_value(&mut self.draft.poster, g, format!("{g} × {g} ({} fogli)", g * g)); }
+                            ui.group(|ui| {
+                                ui.label(RichText::new("Pagine per foglio e scala").strong().color(ACCENT));
+                                ui.horizontal(|ui| {
+                                    ui.label("Pagine per foglio");
+                                    egui::ComboBox::from_id_salt("nu").width(90.0).selected_text(format!("{} su 1", self.draft.nup)).show_ui(ui, |ui| {
+                                        for k in NUPS { ui.selectable_value(&mut self.draft.nup, k, format!("{k} su 1")); }
                                     });
+                                });
+                                ui.add_enabled_ui(self.draft.nup > 1, |ui| ui.checkbox(&mut self.draft.border, "Bordo attorno alle pagine"));
+                                ui.add_enabled_ui(self.draft.nup == 1, |ui| {
+                                    ui.radio_value(&mut self.draft.scale, ScaleMode::Fit, "Adatta alla pagina");
+                                    ui.radio_value(&mut self.draft.scale, ScaleMode::Actual, "Dimensioni reali (100%)");
+                                    ui.horizontal(|ui| {
+                                        ui.radio_value(&mut self.draft.scale, ScaleMode::Custom, "Proporzione personalizzata");
+                                        ui.add_enabled(self.draft.scale == ScaleMode::Custom, egui::DragValue::new(&mut self.draft.pct).range(25..=200).suffix(" %"));
+                                    });
+                                    if self.draft.scale == ScaleMode::Custom {
+                                        ui.horizontal(|ui| {
+                                            ui.label("Sposta la pagina");
+                                            ui.add(egui::DragValue::new(&mut self.draft.shift_x).speed(0.5).range(-300.0..=300.0).prefix("X ").suffix(" mm"))
+                                                .on_hover_text("Spostamento orizzontale: positivo a destra, negativo a sinistra");
+                                            ui.add(egui::DragValue::new(&mut self.draft.shift_y).speed(0.5).range(-300.0..=300.0).prefix("Y ").suffix(" mm"))
+                                                .on_hover_text("Spostamento verticale: positivo in basso, negativo in alto");
+                                            if ui.add(Button::new("Centra").min_size(Vec2::new(56.0, 22.0)))
+                                                .on_hover_text("Riporta la pagina al centro del foglio (X 0, Y 0)").clicked() {
+                                                self.draft.shift_x = 0.0; self.draft.shift_y = 0.0;
+                                            }
+                                        });
+                                        ui.label(RichText::new("Puoi spostare la pagina anche trascinando con il mouse l'anteprima a destra; un clic centra la pagina nel punto scelto.").weak().small());
+                                    }
+                                });
+                                ui.checkbox(&mut self.draft.rotate, "Ruota automaticamente");
+                                ui.checkbox(&mut self.draft.center, "Centra automaticamente");
+                            });
+                            ui.group(|ui| {
+                                ui.label(RichText::new("Poster (una pagina su più fogli)").strong().color(ACCENT));
+                                ui.horizontal(|ui| {
+                                    ui.label("Ingrandisci su");
+                                    egui::ComboBox::from_id_salt("po").width(190.0)
+                                        .selected_text(if self.draft.poster < 2 { "Disattivato".to_string() } else { format!("{} × {} ({} fogli)", self.draft.poster, self.draft.poster, self.draft.poster * self.draft.poster) })
+                                        .show_ui(ui, |ui| {
+                                            ui.selectable_value(&mut self.draft.poster, 0, "Disattivato");
+                                            for g in [2u32, 3, 4] { ui.selectable_value(&mut self.draft.poster, g, format!("{g} × {g} ({} fogli)", g * g)); }
+                                        });
+                                });
+                                if self.draft.poster >= 2 {
+                                    ui.horizontal(|ui| {
+                                        ui.label("Sovrapposizione");
+                                        ui.add(egui::DragValue::new(&mut self.draft.poster_overlap).range(0..=30).suffix(" mm"));
+                                    });
+                                    ui.label(RichText::new("Ogni pagina viene stampata su più fogli da ritagliare e incollare; la sovrapposizione lascia un margine per far combaciare i bordi. Con il poster «pagine per foglio» e la scala non vengono usate.").weak().small());
+                                }
+                            });
+                            ui.group(|ui| {
+                                ui.label(RichText::new("Colore, luminosità e contrasto").strong().color(ACCENT));
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.radio_value(&mut self.draft.color, ColorMode::Color, "Colori");
+                                    ui.radio_value(&mut self.draft.color, ColorMode::Auto, "Automatico");
+                                    ui.radio_value(&mut self.draft.color, ColorMode::Bw, "Bianco e nero");
+                                });
+                                ui.horizontal(|ui| {
+                                    ui.label("Scuro");
+                                    ui.add(egui::Slider::new(&mut self.draft.bright, -100..=100).show_value(false));
+                                    ui.label("Chiaro");
+                                    if ui.add(Button::new("0").min_size(Vec2::new(30.0, 24.0))).on_hover_text("Azzera chiaro/scuro").clicked() { self.draft.bright = 0; }
+                                });
+                                ui.horizontal(|ui| {
+                                    ui.label("Contrasto");
+                                    ui.add(egui::Slider::new(&mut self.draft.contrast, -100..=100).show_value(false)).on_hover_text("Meno contrasto = grigi più tenui; più contrasto = neri più decisi, utile per scansioni sbiadite");
+                                    if ui.add(Button::new("0").min_size(Vec2::new(30.0, 24.0))).on_hover_text("Azzera contrasto").clicked() { self.draft.contrast = 0; }
+                                });
+                                if ui.add(Button::new("Azzera luminosità e contrasto").min_size(Vec2::new(238.0, 26.0)))
+                                    .on_hover_text("Riporta a zero il cursore Scuro-Chiaro e il cursore Contrasto").clicked() {
+                                    self.draft.bright = 0; self.draft.contrast = 0;
+                                }
+                            });
+                            ui.group(|ui| {
+                                ui.label(RichText::new("Salva in PDF").strong().color(ACCENT));
+                                ui.checkbox(&mut self.draft.pdf_text, "Testo selezionabile (pagine originali)")
+                                    .on_hover_text("Il PDF salvato copia le pagine originali così come sono: il testo resta selezionabile e ricercabile e il file è più leggero. Togliendo la spunta il PDF è un'immagine identica alla stampa.");
+                                ui.label(RichText::new(if self.draft.nup > 1 || self.draft.poster >= 2 {
+                                    "Con più pagine per foglio o con il poster attivo il PDF viene salvato come immagine."
+                                } else if self.draft.pdf_text {
+                                    "Le pagine vengono copiate come sono: scala, spostamento, rotazione e luminosità/contrasto non si applicano al PDF."
+                                } else {
+                                    "Il PDF immagine usa tutte le impostazioni della stampa (scala, colore, luminosità e contrasto)."
+                                }).weak().small());
+                            });
+                            ui.label(RichText::new("Le impostazioni vengono ricordate per «Stampa subito»; «Salva in PDF…» usa le stesse impostazioni.").weak());
+                        });
+                        });
+                        ui.vertical(|ui| {
+                            let (pw, ph) = self.paper;
+                            let mm = |p: f32| (p / 72.0 * 25.4).round() as i32;
+                            ui.label(format!("Carta: {} × {} mm", mm(pw), mm(ph)));
+                            let k = (300.0 / pw).min(424.0 / ph);
+                            // con «Proporzione personalizzata» l'anteprima si trascina (o si clicca) per centrare la pagina sul foglio
+                            let can_shift = self.draft.nup == 1 && self.draft.poster < 2 && self.draft.scale == ScaleMode::Custom;
+                            let (rect, resp) = ui.allocate_exact_size(Vec2::new(pw * k, ph * k), if can_shift { egui::Sense::click_and_drag() } else { egui::Sense::hover() });
+                            if can_shift {
+                                if resp.dragged() {
+                                    ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+                                    let d = ui.input(|i| i.pointer.delta());
+                                    self.draft.shift_x = (self.draft.shift_x + d.x / k * 25.4 / 72.0).clamp(-300.0, 300.0);
+                                    self.draft.shift_y = (self.draft.shift_y + d.y / k * 25.4 / 72.0).clamp(-300.0, 300.0);
+                                } else if resp.hovered() {
+                                    ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+                                }
+                                if resp.clicked() {
+                                    if let Some(pos) = resp.interact_pointer_pos() { // clic: la pagina si centra nel punto scelto
+                                        let c = rect.center();
+                                        self.draft.shift_x = ((pos.x - c.x) / k * 25.4 / 72.0).clamp(-300.0, 300.0);
+                                        self.draft.shift_y = ((pos.y - c.y) / k * 25.4 / 72.0).clamp(-300.0, 300.0);
+                                    }
+                                }
+                            }
+                            ui.painter().rect_filled(rect, 0.0, Color32::WHITE);
+                            if let Some((_, t)) = &self.pv {
+                                ui.painter().image(t.id(), rect, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
+                            }
+                            ui.painter().rect_stroke(rect, 0.0, (1.0, Color32::GRAY));
+                            ui.horizontal_wrapped(|ui| {
+                                for p in 0..sheets.min(40) { if ui.selectable_label(prev == p, (p + 1).to_string()).clicked() { self.prev = p; } }
                             });
                             if self.draft.poster >= 2 {
-                                ui.horizontal(|ui| {
-                                    ui.label("Sovrapposizione");
-                                    ui.add(egui::DragValue::new(&mut self.draft.poster_overlap).range(0..=30).suffix(" mm"));
-                                });
-                                ui.label(RichText::new("Ogni pagina viene stampata su più fogli da ritagliare e incollare; la sovrapposizione lascia un margine per far combaciare i bordi. Con il poster «pagine per foglio» e la scala non vengono usate.").weak().small());
-                            }
-                        });
-                        ui.group(|ui| {
-                            ui.label(RichText::new("Colore, luminosità e contrasto").strong().color(ACCENT));
-                            ui.horizontal_wrapped(|ui| {
-                                ui.radio_value(&mut self.draft.color, ColorMode::Color, "Colori");
-                                ui.radio_value(&mut self.draft.color, ColorMode::Auto, "Automatico");
-                                ui.radio_value(&mut self.draft.color, ColorMode::Bw, "Bianco e nero");
-                            });
-                            ui.horizontal(|ui| {
-                                ui.label("Scuro");
-                                ui.add(egui::Slider::new(&mut self.draft.bright, -100..=100).show_value(false));
-                                ui.label("Chiaro");
-                                if ui.add(Button::new("0").min_size(Vec2::new(30.0, 24.0))).on_hover_text("Azzera chiaro/scuro").clicked() { self.draft.bright = 0; }
-                            });
-                            ui.horizontal(|ui| {
-                                ui.label("Contrasto");
-                                ui.add(egui::Slider::new(&mut self.draft.contrast, -100..=100).show_value(false)).on_hover_text("Meno contrasto = grigi più tenui; più contrasto = neri più decisi, utile per scansioni sbiadite");
-                                if ui.add(Button::new("0").min_size(Vec2::new(30.0, 24.0))).on_hover_text("Azzera contrasto").clicked() { self.draft.contrast = 0; }
-                            });
-                            if ui.add(Button::new("Azzera luminosità e contrasto").min_size(Vec2::new(238.0, 26.0)))
-                                .on_hover_text("Riporta a zero il cursore Scuro-Chiaro e il cursore Contrasto").clicked() {
-                                self.draft.bright = 0; self.draft.contrast = 0;
-                            }
-                        });
-                        ui.group(|ui| {
-                            ui.label(RichText::new("Salva in PDF").strong().color(ACCENT));
-                            ui.checkbox(&mut self.draft.pdf_text, "Testo selezionabile (pagine originali)")
-                                .on_hover_text("Il PDF salvato copia le pagine originali così come sono: il testo resta selezionabile e ricercabile e il file è più leggero. Togliendo la spunta il PDF è un'immagine identica alla stampa.");
-                            ui.label(RichText::new(if self.draft.nup > 1 || self.draft.poster >= 2 {
-                                "Con più pagine per foglio o con il poster attivo il PDF viene salvato come immagine."
-                            } else if self.draft.pdf_text {
-                                "Le pagine vengono copiate come sono: scala, spostamento, rotazione e luminosità/contrasto non si applicano al PDF."
+                                let (r, c) = list.get(prev).and_then(|s| s.tile).unwrap_or((0, 0));
+                                ui.label(format!("Foglio {} di {} · poster {}×{} · riquadro {}, {}", prev + 1, sheets.max(1), self.draft.poster, self.draft.poster, r + 1, c + 1));
                             } else {
-                                "Il PDF immagine usa tutte le impostazioni della stampa (scala, colore, luminosità e contrasto)."
-                            }).weak().small());
-                        });
-                        ui.label(RichText::new("Le impostazioni vengono ricordate per «Stampa subito»; «Salva in PDF…» usa le stesse impostazioni.").weak());
-                    });
-                });
-                ui.vertical(|ui| {
-                    let (pw, ph) = self.paper;
-                    let mm = |p: f32| (p / 72.0 * 25.4).round() as i32;
-                    ui.label(format!("Carta: {} × {} mm", mm(pw), mm(ph)));
-                    let k = (300.0 / pw).min(424.0 / ph);
-                    // con «Proporzione personalizzata» l'anteprima si trascina (o si clicca) per centrare la pagina sul foglio
-                    let can_shift = self.draft.nup == 1 && self.draft.poster < 2 && self.draft.scale == ScaleMode::Custom;
-                    let (rect, resp) = ui.allocate_exact_size(Vec2::new(pw * k, ph * k), if can_shift { egui::Sense::click_and_drag() } else { egui::Sense::hover() });
-                    if can_shift {
-                        if resp.dragged() {
-                            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
-                            let d = ui.input(|i| i.pointer.delta());
-                            self.draft.shift_x = (self.draft.shift_x + d.x / k * 25.4 / 72.0).clamp(-300.0, 300.0);
-                            self.draft.shift_y = (self.draft.shift_y + d.y / k * 25.4 / 72.0).clamp(-300.0, 300.0);
-                        } else if resp.hovered() {
-                            ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
-                        }
-                        if resp.clicked() {
-                            if let Some(pos) = resp.interact_pointer_pos() { // clic: la pagina si centra nel punto scelto
-                                let c = rect.center();
-                                self.draft.shift_x = ((pos.x - c.x) / k * 25.4 / 72.0).clamp(-300.0, 300.0);
-                                self.draft.shift_y = ((pos.y - c.y) / k * 25.4 / 72.0).clamp(-300.0, 300.0);
+                                ui.label(format!("Foglio {} di {} · {} pag. per foglio", prev + 1, sheets.max(1), nup));
                             }
-                        }
-                    }
-                    ui.painter().rect_filled(rect, 0.0, Color32::WHITE);
-                    if let Some((_, t)) = &self.pv {
-                        ui.painter().image(t.id(), rect, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
-                    }
-                    ui.painter().rect_stroke(rect, 0.0, (1.0, Color32::GRAY));
-                    ui.horizontal_wrapped(|ui| {
-                        for p in 0..sheets.min(40) { if ui.selectable_label(prev == p, (p + 1).to_string()).clicked() { self.prev = p; } }
-                    });
-                    if self.draft.poster >= 2 {
-                        let (r, c) = list.get(prev).and_then(|s| s.tile).unwrap_or((0, 0));
-                        ui.label(format!("Foglio {} di {} · poster {}×{} · riquadro {}, {}", prev + 1, sheets.max(1), self.draft.poster, self.draft.poster, r + 1, c + 1));
-                    } else {
-                        ui.label(format!("Foglio {} di {} · {} pag. per foglio", prev + 1, sheets.max(1), nup));
-                    }
-                    if can_shift {
-                        ui.horizontal(|ui| {
-                            ui.label(RichText::new("Trascina l'anteprima per spostare la pagina · clic = centra lì").weak().small());
-                            if ui.add(Button::new("Centra").min_size(Vec2::new(56.0, 22.0)))
-                                .on_hover_text("Riporta la pagina al centro del foglio (X 0, Y 0)").clicked() {
-                                self.draft.shift_x = 0.0; self.draft.shift_y = 0.0;
+                            if can_shift {
+                                ui.horizontal(|ui| {
+                                    ui.label(RichText::new("Trascina l'anteprima per spostare la pagina · clic = centra lì").weak().small());
+                                    if ui.add(Button::new("Centra").min_size(Vec2::new(56.0, 22.0)))
+                                        .on_hover_text("Riporta la pagina al centro del foglio (X 0, Y 0)").clicked() {
+                                        self.draft.shift_x = 0.0; self.draft.shift_y = 0.0;
+                                    }
+                                });
                             }
                         });
-                    }
-                });
+                    });
             });
             ui.separator();
             ui.horizontal(|ui| {

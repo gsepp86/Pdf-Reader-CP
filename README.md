@@ -1,4 +1,4 @@
-# PDF Reader CP 3.10
+# PDF Reader CP 3.11
 
 **Lettore PDF avanzato con gestione multi-scheda e strumenti professionali di stampa.**
 
@@ -52,6 +52,7 @@ Una delle caratteristiche più complete di PDF Reader CP è il sistema di stampa
 - Stampa immediata con le ultime impostazioni utilizzate.
 - Stampa di tutti i PDF aperti con un unico comando (**STAMPA TUTTO**).
 - Anteprima dettagliata prima della stampa.
+- Impostazioni e anteprima affiancate nella finestra di stampa.
 - Numero di copie personalizzabile.
 - Stampa fascicolata o non fascicolata.
 - Intervallo di pagine personalizzato.
@@ -185,6 +186,9 @@ Altri comandi sono disponibili direttamente nei menu e nelle barre degli strumen
 - Barra delle schede con scorrimento automatico quando necessario.
 - Interfaccia compatta e organizzata.
 - Finestra principale avviata ingrandita.
+
+## 🆕 Novità della versione 3.11
+- **La finestra di stampa prende più spazio orizzontale**: nelle impostazioni di stampa le impostazioni e l'anteprima del foglio sono affiancate, così la finestra è più larga e non è più lunga.
 
 ## 🆕 Novità della versione 3.10
 - **Avviso di «Stampa subito» più visibile e più lungo**: il riepilogo che compare sotto il tasto ora è più grande e chiaro, con il conto alla rovescia e un pulsante **ANNULLA** in evidenza; il tempo per annullare passa da 2 a **3 secondi**.
