@@ -1,4 +1,4 @@
-# PDF Reader CP 3.11
+# PDF Reader CP 3.12
 
 **Lettore PDF avanzato con gestione multi-scheda e strumenti professionali di stampa.**
 
@@ -109,22 +109,24 @@ Sono disponibili due modalità:
 **2. PDF identico alla stampa**
 - Esporta il risultato come immagine delle pagine stampate.
 - Rispetta pagine per foglio e modalità poster.
-- Applica scala, rotazione, colore, luminosità e contrasto.
+- Applica scala, rotazione, colore, luminosità, contrasto e inversione.
 - Mostra l'avanzamento durante le elaborazioni più lunghe.
 - Consente di annullare l'operazione.
 
 Non è necessario installare Microsoft Print to PDF o altre stampanti virtuali.
 
-### 🎨 Colore, luminosità e contrasto
+### 🎨 Colore, luminosità, contrasto e inversione
 - Stampa a colori.
 - Modalità automatica.
 - Bianco e nero (scala di grigi).
 - Regolazione della luminosità tramite cursore Scuro/Chiaro.
 - Regolazione indipendente del contrasto.
+- Regolazione dei colori tramite cursore Tenui/Vivi, disponibile con **Colori** e **Automatico**: a -100 la stampa diventa in scala di grigi, a +100 le tinte sono più vive.
+- Pulsante **Inverti i colori** per stampare le pagine come un negativo (bianco su nero), valido anche per il bianco e nero.
 - Anteprima aggiornata con le impostazioni selezionate.
-- Pulsante per azzerare luminosità e contrasto.
+- Pulsante per azzerare luminosità, contrasto, colori e inversione.
 
-Particolarmente utile per migliorare la leggibilità delle scansioni sbiadite o con contrasto insufficiente.
+Particolarmente utile per migliorare la leggibilità delle scansioni sbiadite o con contrasto insufficiente, per rendere più vivaci le tinte di una foto e per risparmiare toner con documenti dallo sfondo scuro.
 
 ### ⚙️ Gestione delle stampanti
 - Elenco delle stampanti installate nel sistema, ordinato alfabeticamente.
@@ -186,6 +188,12 @@ Altri comandi sono disponibili direttamente nei menu e nelle barre degli strumen
 - Barra delle schede con scorrimento automatico quando necessario.
 - Interfaccia compatta e organizzata.
 - Finestra principale avviata ingrandita.
+
+## 🆕 Novità della versione 3.12
+- **Regolazione dei colori**: in **Stampa… > Colore, luminosità, contrasto e inversione** c'è il nuovo cursore **Colori** (Tenui/Vivi), accanto a Scuro-Chiaro e Contrasto. Vale con **Colori** e **Automatico**: a -100 la stampa diventa in scala di grigi, a 0 resta come il PDF, a +100 le tinte sono più vive. Con **Bianco e nero** il cursore è disattivato, perché non ci sono colori da regolare.
+- **Inverti i colori**: nuovo tasto **Inverti i colori (negativo)**, valido in tutte le modalità, compreso il **bianco e nero**: le pagine si stampano come un negativo, con il bianco che diventa nero. Utile per risparmiare toner o per documenti dallo sfondo scuro.
+- Le nuove regolazioni si vedono subito nell'anteprima e valgono per la stampa e per il PDF immagine di **Salva in PDF…**; il tasto **Azzera** riporta a zero luminosità, contrasto e colori e toglie l'inversione.
+- Versione del programma portata alla 3.12.
 
 ## 🆕 Novità della versione 3.11
 - **La finestra di stampa prende più spazio orizzontale**: nelle impostazioni di stampa le impostazioni e l'anteprima del foglio sono affiancate, così la finestra è più larga e non è più lunga.

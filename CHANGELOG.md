@@ -1,5 +1,15 @@
 # Novità
 
+## PDF Reader CP 3.12
+Programma opensource progettato da Peppe CP con l'aiuto della IA.
+
+### Novità
+- **Regolazione dei colori in stampa**: in **Stampa… > Colore, luminosità, contrasto e inversione** c'è il nuovo cursore **Colori** (Tenui/Vivi) accanto a Scuro-Chiaro e Contrasto. Vale con **Colori** e **Automatico**: a -100 la stampa diventa in scala di grigi, a 0 resta come il PDF, a +100 le tinte sono più vive. Con **Bianco e nero** il cursore è disattivato, perché il grigio non ha colori da regolare.
+- **Inverti i colori**: nuovo tasto **Inverti i colori (negativo)**, valido in tutte le modalità, compreso il bianco e nero: le pagine vengono stampate come un negativo (il bianco diventa nero e viceversa), utile per risparmiare toner o per documenti dallo sfondo scuro.
+- Le nuove regolazioni si vedono subito nell'anteprima e valgono per la stampa e per il **PDF immagine** di **Salva in PDF…**; la finestra **STAMPA TUTTO** segnala quando i colori sono invertiti.
+- Il tasto **Azzera** ora riporta a zero luminosità, contrasto e colori e toglie l'inversione.
+- Versione del programma portata alla 3.12.
+
 ## PDF Reader CP 3.11
 Programma opensource progettato da Peppe CP con l'aiuto della IA.
 
