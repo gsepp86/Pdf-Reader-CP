@@ -5,6 +5,7 @@ Programma opensource progettato da Peppe CP con l'aiuto della IA.
 
 ### Novità
 - **La finestra di stampa prende più spazio orizzontale**: nelle impostazioni di stampa le impostazioni e l'anteprima del foglio sono affiancate, così la finestra è più larga e non è più lunga.
+- **Finestra di stampa compatta in due colonne**: a sinistra tutte le impostazioni in riquadri della stessa larghezza (stampante con copie, fascicola e intervallo pagine nello stesso riquadro, pagine per foglio e scala, poster, colore, salva in PDF) con testi essenziali, a destra l'anteprima del foglio più bassa: la finestra resta contenuta in altezza e i pulsanti **Stampa**, **Salva in PDF…** e **Annulla** sono sempre visibili, senza scorrere.
 - Versione del programma portata alla 3.11.
 
 ## PDF Reader CP 3.10
