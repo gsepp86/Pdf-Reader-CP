@@ -1,5 +1,13 @@
 # Novità
 
+## PDF Reader CP 3.13
+Programma opensource progettato da Peppe CP con l'aiuto della IA.
+
+### Novità
+- **Fronte/retro verticale o orizzontale**: in **Stampa…**, nel riquadro della stampante, il fronte/retro si sceglie tra **Verticale** (rilegatura sul lato lungo, come un libro), **Orizzontale** (rilegatura sul lato corto, come un blocco a fisarmonica) e **Come il driver**.
+- La scelta viene salvata con le altre impostazioni, quindi vale per **Stampa subito**, per **STAMPA TUTTO**, per la stampa a gruppo e per le impostazioni predefinite personali.
+- Versione del programma portata alla 3.13.
+
 ## PDF Reader CP 3.12
 Programma opensource progettato da Peppe CP con l'aiuto della IA.
 

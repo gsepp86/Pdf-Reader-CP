@@ -1,4 +1,4 @@
-// PDF Reader CP 3.12 - Programma opensource progettato da Peppe CP con l'aiuto della IA.
+// PDF Reader CP 3.13 - Programma opensource progettato da Peppe CP con l'aiuto della IA.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use eframe::egui::{self, Button, Color32, RichText, Vec2};
 use pdfium_render::prelude::*;
@@ -13,7 +13,7 @@ const A4: (f32, f32) = (595.0, 842.0); // punti (1/72")
 const ICON: &[u8] = include_bytes!("../assets/icon.png");
 const DONATE_URL: &str = "https://paypal.me/PeppeCP";
 const GITHUB_URL: &str = "https://github.com/gsepp86/Pdf-Reader-CP";
-const VERSION: &str = "3.12";
+const VERSION: &str = "3.13";
 const NUPS: [u32; 6] = [1, 2, 4, 6, 9, 16]; // pagine per foglio
 const QUICK_SECS: u64 = 3; // secondi in cui si puo' annullare la stampa subito prima che parta
 
@@ -35,6 +35,14 @@ enum StartMode { Last, Mine }
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq)]
 enum PageView { Thumbs, Facing, Last }
 
+/// Fronte/retro della stampa: come il driver, verticale (lato lungo) oppure orizzontale (lato corto).
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Default)]
+enum DuplexMode { #[default] Driver, Vertical, Horizontal }
+impl DuplexMode {
+    /// Valore per il driver (DEVMODE): 0 = come il driver, 2 = verticale, 3 = orizzontale.
+    fn devmode(self) -> u32 { match self { DuplexMode::Driver => 0, DuplexMode::Vertical => 2, DuplexMode::Horizontal => 3 } }
+}
+
 /// Lingua della finestra Impostazioni (salvata in settings.json).
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Default)]
 enum Lang { #[default] It, En }
@@ -45,22 +53,22 @@ fn tr(lang: Lang, it: &'static str, en: &'static str) -> &'static str { if lang 
 /// "Le mie impostazioni predefinite" di stampa (stampante, copie, colore e funzioni del driver, es. fronte/retro).
 #[derive(Serialize, Deserialize, Clone, PartialEq)]
 #[serde(default)]
-struct PrintPrefs { printer: String, copies: u32, color: ColorMode, bright: i32, contrast: i32, satur: i32, invert: bool, drv_printer: String, drv_mode: String }
+struct PrintPrefs { printer: String, copies: u32, color: ColorMode, bright: i32, contrast: i32, satur: i32, invert: bool, duplex: DuplexMode, drv_printer: String, drv_mode: String }
 impl Default for PrintPrefs {
-    fn default() -> Self { Self { printer: String::new(), copies: 1, color: ColorMode::Color, bright: 0, contrast: 0, satur: 0, invert: false, drv_printer: String::new(), drv_mode: String::new() } }
+    fn default() -> Self { Self { printer: String::new(), copies: 1, color: ColorMode::Color, bright: 0, contrast: 0, satur: 0, invert: false, duplex: DuplexMode::Driver, drv_printer: String::new(), drv_mode: String::new() } }
 }
 impl PrintPrefs {
     fn from_settings(st: &Settings) -> Self {
-        Self { printer: st.printer.clone(), copies: st.copies, color: st.color, bright: st.bright, contrast: st.contrast, satur: st.satur, invert: st.invert, drv_printer: st.drv_printer.clone(), drv_mode: st.drv_mode.clone() }
+        Self { printer: st.printer.clone(), copies: st.copies, color: st.color, bright: st.bright, contrast: st.contrast, satur: st.satur, invert: st.invert, duplex: st.duplex, drv_printer: st.drv_printer.clone(), drv_mode: st.drv_mode.clone() }
     }
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq)]
 #[serde(default)]
-struct Settings { printer: String, copies: u32, collate: bool, sel: PageSel, custom: String, except: String, pdf_text: bool, scale: ScaleMode, pct: u32, shift_x: f32, shift_y: f32, rotate: bool, center: bool, nup: u32, poster: u32, poster_overlap: u32, border: bool, color: ColorMode, bright: i32, contrast: i32, satur: i32, invert: bool, drv_printer: String, drv_mode: String, background: bool, start_max: bool, start_pan: bool, fit_page: bool, ask_copies: bool, start_mode: StartMode, reset_std: bool, use_driver_defaults: bool, view: PageView, thumb_on: bool, facing: bool, lang: Lang, quick_wait: bool, mine: PrintPrefs }
+struct Settings { printer: String, copies: u32, collate: bool, sel: PageSel, custom: String, except: String, pdf_text: bool, scale: ScaleMode, pct: u32, shift_x: f32, shift_y: f32, rotate: bool, center: bool, nup: u32, poster: u32, poster_overlap: u32, border: bool, color: ColorMode, bright: i32, contrast: i32, satur: i32, invert: bool, duplex: DuplexMode, drv_printer: String, drv_mode: String, background: bool, start_max: bool, start_pan: bool, fit_page: bool, ask_copies: bool, start_mode: StartMode, reset_std: bool, use_driver_defaults: bool, view: PageView, thumb_on: bool, facing: bool, lang: Lang, quick_wait: bool, mine: PrintPrefs }
 impl Default for Settings {
     fn default() -> Self {
-        Self { printer: String::new(), copies: 1, collate: true, sel: PageSel::All, custom: "1-".into(), except: String::new(), pdf_text: true, scale: ScaleMode::Fit, pct: 100, shift_x: 0.0, shift_y: 0.0, rotate: true, center: true, nup: 1, poster: 0, poster_overlap: 0, border: true, color: ColorMode::Color, bright: 0, contrast: 0, satur: 0, invert: false, drv_printer: String::new(), drv_mode: String::new(), background: false, start_max: true, start_pan: false, fit_page: false, ask_copies: true, start_mode: StartMode::Last, reset_std: true, use_driver_defaults: true, view: PageView::Thumbs, thumb_on: true, facing: false, lang: Lang::It, quick_wait: true, mine: PrintPrefs::default() }
+        Self { printer: String::new(), copies: 1, collate: true, sel: PageSel::All, custom: "1-".into(), except: String::new(), pdf_text: true, scale: ScaleMode::Fit, pct: 100, shift_x: 0.0, shift_y: 0.0, rotate: true, center: true, nup: 1, poster: 0, poster_overlap: 0, border: true, color: ColorMode::Color, bright: 0, contrast: 0, satur: 0, invert: false, duplex: DuplexMode::Driver, drv_printer: String::new(), drv_mode: String::new(), background: false, start_max: true, start_pan: false, fit_page: false, ask_copies: true, start_mode: StartMode::Last, reset_std: true, use_driver_defaults: true, view: PageView::Thumbs, thumb_on: true, facing: false, lang: Lang::It, quick_wait: true, mine: PrintPrefs::default() }
     }
 }
 impl Settings {
@@ -79,6 +87,7 @@ impl Settings {
             self.contrast = m.contrast;
             self.satur = m.satur;
             self.invert = m.invert;
+            self.duplex = m.duplex;
             self.drv_printer = m.drv_printer;
             self.drv_mode = m.drv_mode;
         } else {
@@ -593,6 +602,40 @@ mod spool {
         }
     }
 
+    /// DEVMODE da usare per la stampa: quello scelto nel driver (se c'e') con il fronte/retro impostato
+    /// nella finestra di stampa. `duplex`: 0 = come il driver, 2 = verticale, 3 = orizzontale.
+    pub fn print_devmode(printer: &str, devmode: Option<&[u8]>, duplex: u32) -> Option<Vec<u8>> {
+        let mut out = match devmode {
+            Some(d) if d.len() >= std::mem::size_of::<DEVMODEW>() => Some(d.to_vec()),
+            _ => None,
+        };
+        if duplex == 0 { return out; }
+        unsafe {
+            if out.is_none() { // nessuna impostazione del driver salvata: si parte dalle predefinite
+                const DM_OUT_BUFFER: u32 = 2;
+                let name: Vec<u16> = printer.encode_utf16().chain([0]).collect();
+                let pn = PCWSTR(name.as_ptr());
+                let mut h = HANDLE::default();
+                if OpenPrinterW(pn, &mut h, None).is_err() { return None; }
+                let size = DocumentPropertiesW(GetForegroundWindow(), h, pn, None, None, 0);
+                if size > 0 {
+                    let mut buf = vec![0u64; (size as usize + 7) / 8];
+                    let dm = buf.as_mut_ptr() as *mut DEVMODEW;
+                    if DocumentPropertiesW(GetForegroundWindow(), h, pn, Some(dm), None, DM_OUT_BUFFER) == 1 {
+                        out = Some(std::slice::from_raw_parts(buf.as_ptr() as *const u8, size as usize).to_vec());
+                    }
+                }
+                let _ = ClosePrinter(h);
+            }
+            if let Some(v) = out.as_mut() {
+                let d = &mut *(v.as_mut_ptr() as *mut DEVMODEW);
+                d.dmDuplex.0 = duplex as i16;
+                d.dmFields.0 |= 0x1000; // DM_DUPLEX
+            }
+        }
+        out
+    }
+
     /// Dimensione fisica della carta (punti) con le impostazioni correnti del driver.
     pub fn paper_pts(printer: &str, devmode: Option<&[u8]>) -> Option<(f32, f32)> {
         unsafe {
@@ -651,6 +694,7 @@ mod spool {
     #[derive(Clone, Copy, Default)]
     pub struct DriverPrefs { pub mono: bool, pub duplex: bool, pub landscape: bool, pub copies: u32 }
     pub fn driver_prefs(_: &str, _: Option<&[u8]>) -> Option<DriverPrefs> { None }
+    pub fn print_devmode(_: &str, _: Option<&[u8]>, _: u32) -> Option<Vec<u8>> { None }
 }
 
 // ---------- applicazione ----------
@@ -1221,7 +1265,8 @@ impl App {
                 let (c, ns) = (t.st.copies.max(1) as usize, sheets.len());
                 t.sheets = sheets;
                 t.order = if t.st.collate { (0..c).flat_map(|_| 0..ns).collect() } else { (0..ns).flat_map(|s| std::iter::repeat(s).take(c)).collect() };
-                let dm: Option<Vec<u8>> = if t.st.drv_printer == t.st.printer && !t.st.drv_mode.is_empty() { Some(from_hex(&t.st.drv_mode)) } else { None };
+                let stored: Option<Vec<u8>> = if t.st.drv_printer == t.st.printer && !t.st.drv_mode.is_empty() { Some(from_hex(&t.st.drv_mode)) } else { None };
+                let dm = spool::print_devmode(&t.st.printer, stored.as_deref(), t.st.duplex.devmode());
                 let job = spool::Job::new(&t.st.printer, "PDF Reader CP - gruppo", dm.as_deref()).or_else(|e| if dm.is_some() { spool::Job::new(&t.st.printer, "PDF Reader CP - gruppo", None) } else { Err(e) })?;
                 t.area = job.area(); t.pos = 0; t.last = None; t.job = Some(job);
                 return Ok(true);
@@ -1242,7 +1287,8 @@ impl App {
             t.sheets = sheets_for(&t.st, d.id, &pages);
             let (c, ns) = (t.st.copies.max(1) as usize, t.sheets.len());
             t.order = if t.st.collate { (0..c).flat_map(|_| 0..ns).collect() } else { (0..ns).flat_map(|s| std::iter::repeat(s).take(c)).collect() };
-            let dm: Option<Vec<u8>> = if t.st.drv_printer == t.st.printer && !t.st.drv_mode.is_empty() { Some(from_hex(&t.st.drv_mode)) } else { None };
+            let stored: Option<Vec<u8>> = if t.st.drv_printer == t.st.printer && !t.st.drv_mode.is_empty() { Some(from_hex(&t.st.drv_mode)) } else { None };
+            let dm = spool::print_devmode(&t.st.printer, stored.as_deref(), t.st.duplex.devmode());
             let job = spool::Job::new(&t.st.printer, &d.name, dm.as_deref()).or_else(|e| if dm.is_some() { spool::Job::new(&t.st.printer, &d.name, None) } else { Err(e) })?;
             t.area = job.area(); t.pos = 0; t.last = None; t.job = Some(job);
             return Ok(true);
@@ -1465,6 +1511,12 @@ impl App {
                             ui.radio_value(&mut self.cfg.mine.color, ColorMode::Bw, tr(l, "Bianco e nero", "Black and white"));
                         });
                         ui.horizontal(|ui| {
+                            ui.label(tr(l, "Fronte/retro:", "Duplex:"));
+                            ui.radio_value(&mut self.cfg.mine.duplex, DuplexMode::Driver, tr(l, "Come il driver", "As the driver"));
+                            ui.radio_value(&mut self.cfg.mine.duplex, DuplexMode::Vertical, tr(l, "Verticale", "Vertical"));
+                            ui.radio_value(&mut self.cfg.mine.duplex, DuplexMode::Horizontal, tr(l, "Orizzontale", "Horizontal"));
+                        });
+                        ui.horizontal(|ui| {
                             if ui.add(Button::new(tr(l, "Impostazioni driver stampante…", "Printer driver settings…")).min_size(Vec2::new(250.0, 32.0))).clicked() { cfg_drv = true; }
                             if !self.cfg.mine.drv_mode.is_empty() { ui.label(RichText::new(tr(l, "attive", "active")).weak()); }
                         });
@@ -1605,6 +1657,15 @@ impl App {
                                 stato.push_str(&format!(" · {}", v.join(" · ")));
                             }
                             ui.label(RichText::new(stato).weak().small());
+                            ui.horizontal_wrapped(|ui| {
+                                ui.label("Fronte/retro");
+                                ui.radio_value(&mut self.draft.duplex, DuplexMode::Driver, "Come il driver")
+                                    .on_hover_text("Usa l'impostazione fronte/retro del driver");
+                                ui.radio_value(&mut self.draft.duplex, DuplexMode::Vertical, "Verticale")
+                                    .on_hover_text("Fronte/retro verticale: la pagina si gira sul lato lungo, come un libro");
+                                ui.radio_value(&mut self.draft.duplex, DuplexMode::Horizontal, "Orizzontale")
+                                    .on_hover_text("Fronte/retro orizzontale: la pagina si gira sul lato corto, come un blocco a fisarmonica");
+                            });
                             ui.horizontal(|ui| {
                                 ui.label("Copie");
                                 if ui.add(Button::new(RichText::new("-").size(18.0)).min_size(Vec2::new(28.0, 26.0))).clicked() { self.draft.copies = self.draft.copies.saturating_sub(1).max(1); }

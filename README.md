@@ -1,4 +1,4 @@
-# PDF Reader CP 3.12
+# PDF Reader CP 3.13
 
 **Lettore PDF avanzato con gestione multi-scheda e strumenti professionali di stampa.**
 
@@ -54,6 +54,7 @@ Una delle caratteristiche più complete di PDF Reader CP è il sistema di stampa
 - Anteprima dettagliata prima della stampa.
 - Impostazioni e anteprima affiancate nella finestra di stampa.
 - Numero di copie personalizzabile.
+- Stampa fronte/retro **verticale** (rilegatura sul lato lungo) o **orizzontale** (rilegatura sul lato corto), oppure con l'impostazione del driver.
 - Stampa fascicolata o non fascicolata.
 - Intervallo di pagine personalizzato.
 - Modalità **Escludi**, per stampare tutte le pagine tranne quelle selezionate.
@@ -188,6 +189,10 @@ Altri comandi sono disponibili direttamente nei menu e nelle barre degli strumen
 - Barra delle schede con scorrimento automatico quando necessario.
 - Interfaccia compatta e organizzata.
 - Finestra principale avviata ingrandita.
+
+## 🆕 Novità della versione 3.13
+- **Fronte/retro verticale o orizzontale**: in **Stampa…**, nel riquadro della stampante, si sceglie il fronte/retro tra **Verticale** (rilegatura sul lato lungo, come un libro) e **Orizzontale** (rilegatura sul lato corto, come un blocco a fisarmonica), oltre a **Come il driver**. La scelta vale per l'anteprima, per la stampa, per **Stampa subito**, per **STAMPA TUTTO**, per la stampa a gruppo e per le impostazioni predefinite personali.
+- Versione del programma portata alla 3.13.
 
 ## 🆕 Novità della versione 3.12
 - **Regolazione dei colori**: in **Stampa… > Colore, luminosità, contrasto e inversione** c'è il nuovo cursore **Colori** (Tenui/Vivi), accanto a Scuro-Chiaro e Contrasto. Vale con **Colori** e **Automatico**: a -100 la stampa diventa in scala di grigi, a 0 resta come il PDF, a +100 le tinte sono più vive. Con **Bianco e nero** il cursore è disattivato, perché non ci sono colori da regolare.
