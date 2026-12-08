@@ -193,6 +193,7 @@ Altri comandi sono disponibili direttamente nei menu e nelle barre degli strumen
 ## 🆕 Novità della versione 3.15
 - **Fronte/retro automatico anche con «Stampa subito»**: come nella finestra Stampa, la scelta segue le impostazioni del driver e il programma non forza più una sola facciata. Se il driver stampa fronte/retro, **Stampa subito** stampa fronte/retro verticale o orizzontale secondo il driver.
 - **Lettura del fronte/retro più affidabile**: il lato di rilegatura viene letto dal driver anche quando il driver non lo dichiara tra i campi standard delle sue impostazioni, così il pulsante giusto viene spuntato più spesso.
+- **Impostazioni del driver prese da Windows**: fronte/retro e orientamento vengono letti dalla configurazione salvata da Windows per la stampante, non solo dai valori predefiniti del driver. Se il driver è già impostato su fronte/retro orizzontale, la finestra Stampa seleziona subito **Orizzontale** con l'anteprima ruotata e anche **Stampa subito** segue quella scelta.
 - **Anteprima orizzontale già all'apertura**: se il driver è impostato su fronte/retro orizzontale, aprendo la finestra Stampa il pulsante **Orizzontale** è già selezionato e l'anteprima è subito ruotata, senza doverlo scegliere a mano. La scelta si aggiorna a ogni apertura della finestra, cambiando stampante o modificando le proprietà del driver.
 - **Note della release complete**: la pagina della release elenca ora tutte le funzioni del programma e il README è aggiornato.
 - Versione del programma portata alla 3.15.

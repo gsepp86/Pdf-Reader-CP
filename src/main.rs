@@ -510,7 +510,7 @@ fn latest_version() -> Result<String, String> {
 // ---------- spooler Windows (GDI) ----------
 #[cfg(windows)]
 mod spool {
-    use windows::{core::{w, PCWSTR}, Win32::Foundation::HANDLE, Win32::Graphics::Gdi::*, Win32::Graphics::Printing::{ClosePrinter, DocumentPropertiesW, OpenPrinterW}, Win32::Storage::Xps::*, Win32::UI::WindowsAndMessaging::GetForegroundWindow};
+    use windows::{core::{w, PCWSTR}, Win32::Foundation::HANDLE, Win32::Graphics::Gdi::*, Win32::Graphics::Printing::{ClosePrinter, DocumentPropertiesW, GetPrinterW, OpenPrinterW, PRINTER_INFO_8W, PRINTER_INFO_9W}, Win32::Storage::Xps::*, Win32::UI::WindowsAndMessaging::GetForegroundWindow};
     pub struct Job { dc: HDC, aborted: bool }
 
     /// Crea il contesto di stampa, applicando (se presenti) le impostazioni del driver (DEVMODE).
@@ -565,6 +565,42 @@ mod spool {
     #[derive(Clone, Copy, Default)]
     pub struct DriverPrefs { pub mono: bool, pub duplex: u8, pub landscape: bool, pub copies: u32 }
 
+    /// DEVMODE salvato da Windows per la stampante: prima quello dell'utente (livello 9), poi quello globale
+    /// (livello 8). È qui che il driver mette fronte/retro e orientamento scelti in «Preferenze stampa»: senza
+    /// leggerlo le impostazioni fatte nel driver fuori dal programma non arrivavano mai all'applicazione.
+    pub fn user_devmode(printer: &str) -> Option<Vec<u8>> {
+        unsafe {
+            let name: Vec<u16> = printer.encode_utf16().chain([0]).collect();
+            let pn = PCWSTR(name.as_ptr());
+            let mut h = HANDLE::default();
+            if OpenPrinterW(pn, &mut h, None).is_err() { return None; }
+            let mut out = None;
+            for level in [9u32, 8u32] {
+                let mut need = 0u32;
+                let _ = GetPrinterW(h, level, None, &mut need);
+                if need == 0 { continue; }
+                let mut buf = vec![0u64; (need as usize + 7) / 8];
+                let bytes = std::slice::from_raw_parts_mut(buf.as_mut_ptr() as *mut u8, need as usize);
+                if GetPrinterW(h, level, Some(bytes), &mut need).is_err() { continue; }
+                let ptr = if level == 9 {
+                    (*(buf.as_ptr() as *const PRINTER_INFO_9W)).pDevMode
+                } else {
+                    (*(buf.as_ptr() as *const PRINTER_INFO_8W)).pDevMode
+                };
+                if ptr.is_null() { continue; }
+                let dm = &*ptr;
+                let size = dm.dmSize as usize + dm.dmDriverExtra as usize;
+                let off = ptr as usize - buf.as_ptr() as usize;
+                if size >= std::mem::size_of::<DEVMODEW>() && off + size <= need as usize {
+                    out = Some(std::slice::from_raw_parts(ptr as *const u8, size).to_vec());
+                    break;
+                }
+            }
+            let _ = ClosePrinter(h);
+            out
+        }
+    }
+
     unsafe fn parse_devmode(dm: *const DEVMODEW) -> DriverPrefs {
         let d = &*dm;
         let mut p = DriverPrefs { copies: 1, ..Default::default() };
@@ -594,12 +630,20 @@ mod spool {
                     out = Some(parse_devmode(buf.as_ptr() as *const DEVMODEW));
                 }
                 _ => {
-                    let size = DocumentPropertiesW(GetForegroundWindow(), h, pn, None, None, 0);
-                    if size > 0 {
-                        let mut buf = vec![0u64; (size as usize + 7) / 8];
-                        let dm = buf.as_mut_ptr() as *mut DEVMODEW;
-                        if DocumentPropertiesW(GetForegroundWindow(), h, pn, Some(dm), None, DM_OUT_BUFFER) == 1 {
-                            out = Some(parse_devmode(dm as *const DEVMODEW));
+                    // prima le impostazioni salvate da Windows per questa stampante (fronte/retro, orientamento…)
+                    if let Some(d) = user_devmode(printer) {
+                        let mut buf = vec![0u64; (d.len() + 7) / 8];
+                        std::ptr::copy_nonoverlapping(d.as_ptr(), buf.as_mut_ptr() as *mut u8, d.len());
+                        out = Some(parse_devmode(buf.as_ptr() as *const DEVMODEW));
+                    }
+                    if out.is_none() {
+                        let size = DocumentPropertiesW(GetForegroundWindow(), h, pn, None, None, 0);
+                        if size > 0 {
+                            let mut buf = vec![0u64; (size as usize + 7) / 8];
+                            let dm = buf.as_mut_ptr() as *mut DEVMODEW;
+                            if DocumentPropertiesW(GetForegroundWindow(), h, pn, Some(dm), None, DM_OUT_BUFFER) == 1 {
+                                out = Some(parse_devmode(dm as *const DEVMODEW));
+                            }
                         }
                     }
                 }
@@ -614,7 +658,9 @@ mod spool {
     pub fn print_devmode(printer: &str, devmode: Option<&[u8]>, duplex: u32) -> Option<Vec<u8>> {
         let mut out = match devmode {
             Some(d) if d.len() >= std::mem::size_of::<DEVMODEW>() => Some(d.to_vec()),
-            _ => None,
+            // nessuna impostazione salvata dal programma: si parte da quelle salvate da Windows per la stampante,
+            // così fronte/retro e orientamento scelti nel driver valgono anche per «Stampa subito» e «Fronte»
+            _ => user_devmode(printer),
         };
         if duplex == 0 { return out; }
         unsafe {
@@ -1578,19 +1624,20 @@ impl App {
         if self.draft.drv_printer == self.draft.printer && !self.draft.drv_mode.is_empty() { Some(from_hex(&self.draft.drv_mode)) } else { None }
     }
 
-    /// Rilegge le preferenze del driver: prima come è impostato adesso il driver, poi le impostazioni salvate con
-    /// «Impostazioni driver stampante…». Così una modifica fatta nel driver si vede subito nella finestra di stampa.
+    /// Rilegge le preferenze del driver: prima le impostazioni scelte in «Impostazioni driver stampante…»,
+    /// poi quelle salvate da Windows per la stampante. Così fronte/retro e orientamento impostati nel driver
+    /// si vedono subito nella finestra di stampa.
     fn refresh_driver(&mut self) {
         let dm = self.saved_devmode();
-        self.drv_info = spool::driver_prefs(&self.draft.printer, None).filter(|p| p.duplex != 0)
-            .or_else(|| spool::driver_prefs(&self.draft.printer, dm.as_deref()));
+        self.drv_info = spool::driver_prefs(&self.draft.printer, dm.as_deref()).filter(|p| p.duplex != 0)
+            .or_else(|| spool::driver_prefs(&self.draft.printer, None));
     }
 
     /// Allinea il fronte/retro alle impostazioni del driver (usato da «Stampa subito», che non apre la finestra).
     fn sync_duplex_from_driver(&mut self) {
         let dm = if self.st.drv_printer == self.st.printer && !self.st.drv_mode.is_empty() { Some(from_hex(&self.st.drv_mode)) } else { None };
-        let p = spool::driver_prefs(&self.st.printer, None).filter(|p| p.duplex != 0)
-            .or_else(|| spool::driver_prefs(&self.st.printer, dm.as_deref()));
+        let p = spool::driver_prefs(&self.st.printer, dm.as_deref()).filter(|p| p.duplex != 0)
+            .or_else(|| spool::driver_prefs(&self.st.printer, None));
         if let Some(d) = p.and_then(|p| DuplexMode::from_driver(p.duplex)) { self.st.duplex = d; }
     }
 
