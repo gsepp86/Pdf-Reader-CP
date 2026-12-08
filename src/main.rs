@@ -13,7 +13,7 @@ const A4: (f32, f32) = (595.0, 842.0); // punti (1/72")
 const ICON: &[u8] = include_bytes!("../assets/icon.png");
 const DONATE_URL: &str = "https://paypal.me/PeppeCP";
 const GITHUB_URL: &str = "https://github.com/gsepp86/Pdf-Reader-CP";
-const VERSION: &str = "3.14";
+const VERSION: &str = "3.15";
 const NUPS: [u32; 6] = [1, 2, 4, 6, 9, 16]; // pagine per foglio
 const QUICK_SECS: u64 = 3; // secondi in cui si puo' annullare la stampa subito prima che parta
 
@@ -39,8 +39,9 @@ enum PageView { Thumbs, Facing, Last }
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Default)]
 enum DuplexMode { #[default] #[serde(alias = "Driver")] Fronte, Vertical, Horizontal }
 impl DuplexMode {
-    /// Valore per il driver (DEVMODE): 1 = solo fronte, 2 = verticale, 3 = orizzontale.
-    fn devmode(self) -> u32 { match self { DuplexMode::Fronte => 1, DuplexMode::Vertical => 2, DuplexMode::Horizontal => 3 } }
+    /// Valore per il driver (DEVMODE): 0 = lascia l'impostazione del driver (che stampa una sola facciata se non fa
+    /// fronte/retro), 2 = verticale, 3 = orizzontale. Così il programma non forza mai una sola facciata.
+    fn devmode(self) -> u32 { match self { DuplexMode::Fronte => 0, DuplexMode::Vertical => 2, DuplexMode::Horizontal => 3 } }
     /// Fronte/retro salvato nel driver: 1 = solo fronte, 2 = verticale, 3 = orizzontale (0 = non indicato).
     fn from_driver(v: u8) -> Option<Self> { match v { 1 => Some(DuplexMode::Fronte), 2 => Some(DuplexMode::Vertical), 3 => Some(DuplexMode::Horizontal), _ => None } }
     /// true con il fronte/retro orizzontale (rilegatura sul lato corto).
@@ -569,7 +570,9 @@ mod spool {
         let mut p = DriverPrefs { copies: 1, ..Default::default() };
         let f = d.dmFields.0;
         if f & 0x0800 != 0 { p.mono = d.dmColor.0 == 1; }                     // DM_COLOR, DMCOLOR_MONOCHROME = 1, DMCOLOR_COLOR = 2
-        if f & 0x1000 != 0 { p.duplex = d.dmDuplex.0 as u8; }                  // DM_DUPLEX: 1 = solo fronte, 2 = verticale, 3 = orizzontale
+        // 1 = solo fronte, 2 = verticale, 3 = orizzontale. Molti driver non mettono DM_DUPLEX tra i campi validi
+        // ma valorizzano lo stesso dmDuplex: si legge quindi il valore quando è uno di quelli previsti.
+        if (1..=3).contains(&d.dmDuplex.0) { p.duplex = d.dmDuplex.0 as u8; }
         if f & 0x0001 != 0 { p.landscape = d.Anonymous1.Anonymous1.dmOrientation == 2; } // DM_ORIENTATION, DMORIENT_LANDSCAPE
         if f & 0x0100 != 0 && d.Anonymous1.Anonymous1.dmCopies > 0 { p.copies = d.Anonymous1.Anonymous1.dmCopies as u32; } // DM_COPIES
         p
@@ -607,7 +610,7 @@ mod spool {
     }
 
     /// DEVMODE da usare per la stampa: quello scelto nel driver (se c'e') con il fronte/retro impostato
-    /// nella finestra di stampa. `duplex`: 1 = solo fronte, 2 = verticale, 3 = orizzontale.
+    /// nella finestra di stampa. `duplex`: 0 = lascia l'impostazione del driver, 2 = verticale, 3 = orizzontale.
     pub fn print_devmode(printer: &str, devmode: Option<&[u8]>, duplex: u32) -> Option<Vec<u8>> {
         let mut out = match devmode {
             Some(d) if d.len() >= std::mem::size_of::<DEVMODEW>() => Some(d.to_vec()),
@@ -758,7 +761,7 @@ struct App {
     task: Vec<PrintTask>, tab_drag: Option<usize>, next_id: u64, quick_rect: egui::Rect,
     pwd_req: Option<PwdReq>, pwd_queue: Vec<PathBuf>,
     upd: Upd, upd_rx: Option<std::sync::mpsc::Receiver<Result<String, String>>>,
-    drv_key: String, drv_info: Option<spool::DriverPrefs>,
+    drv_key: String, drv_info: Option<spool::DriverPrefs>, drv_sync: bool,
     grp_use: bool, grp_pages: Vec<(u64, String)>, thumb_panel: bool, facing: bool, thumbs: HashMap<(u64, usize), egui::TextureHandle>,
 }
 
@@ -793,7 +796,7 @@ impl App {
         detect_byte_order(pdfium);
         let start_pan = st.start_pan;
         let ipc = listener.map(|l| { let (tx, rx) = std::sync::mpsc::channel(); serve(l, tx, cc.egui_ctx.clone()); rx });
-        let mut app = App { pdfium, docs: vec![], tab: Tab::Home, draft: st.clone(), st, printers, show_print: false, prev: 0, pv: None, msg: String::new(), msg_at: None, logo, fs: false, show_info: false, scroll_tab: false, ipc, started: false, sel: None, paper: A4, paper_key: (String::new(), String::new()), pv_raw: None, pv_gen: 0, last_size: (0, 0), last_change: Instant::now(), pan: start_pan, search: String::new(), search_hit: None, search_focus: false, jump: false, show_cfg: false, cfg: Settings::default(), cfg_tab: 0, show_pall: false, pa_mode: false, over_acc: 0.0, over_at: Instant::now(), edge: (true, false), scroll_reset: None, tabs_overflow: false, task: vec![], tab_drag: None, next_id: 1, quick_rect: egui::Rect::NOTHING, pwd_req: None, pwd_queue: vec![], upd: Upd::None, upd_rx: None, drv_key: String::new(), drv_info: None, grp_use: false, grp_pages: vec![], thumb_panel, facing, thumbs: HashMap::new() };
+        let mut app = App { pdfium, docs: vec![], tab: Tab::Home, draft: st.clone(), st, printers, show_print: false, prev: 0, pv: None, msg: String::new(), msg_at: None, logo, fs: false, show_info: false, scroll_tab: false, ipc, started: false, sel: None, paper: A4, paper_key: (String::new(), String::new()), pv_raw: None, pv_gen: 0, last_size: (0, 0), last_change: Instant::now(), pan: start_pan, search: String::new(), search_hit: None, search_focus: false, jump: false, show_cfg: false, cfg: Settings::default(), cfg_tab: 0, show_pall: false, pa_mode: false, over_acc: 0.0, over_at: Instant::now(), edge: (true, false), scroll_reset: None, tabs_overflow: false, task: vec![], tab_drag: None, next_id: 1, quick_rect: egui::Rect::NOTHING, pwd_req: None, pwd_queue: vec![], upd: Upd::None, upd_rx: None, drv_key: String::new(), drv_info: None, drv_sync: false, grp_use: false, grp_pages: vec![], thumb_panel, facing, thumbs: HashMap::new() };
         for a in init { app.open(a); }
         app
     }
@@ -1419,7 +1422,7 @@ impl App {
         else if change { // porta alle impostazioni di stampa: li' "STAMPA TUTTO" stampa tutte le schede con le nuove impostazioni
             self.show_pall = false;
             if !matches!(self.tab, Tab::Doc(_)) { self.tab = Tab::Doc(0); }
-            self.show_print = true; self.draft = self.st.clone(); self.prev = 0; self.pv = None; self.pv_raw = None; self.pa_mode = true;
+            self.show_print = true; self.drv_sync = true; self.draft = self.st.clone(); self.prev = 0; self.pv = None; self.pv_raw = None; self.pa_mode = true;
         }
         else if cancel || !open { self.show_pall = false; }
     }
@@ -1436,6 +1439,8 @@ impl App {
 
     /// Stampa subito la scheda indicata; con piu' di una copia chiede conferma.
     fn print_one(&mut self, di: usize) {
+        // anche «Stampa subito» segue il fronte/retro del driver, come la finestra di stampa
+        self.sync_duplex_from_driver();
         let c = self.st.copies;
         if c > 1 && self.st.ask_copies && !confirm("Stampa", &format!("Sicuro di voler stampare {c} copie del file?\n\n{}", self.docs[di].name)) { return; }
         self.print_docs(&[di], false, true);
@@ -1573,10 +1578,20 @@ impl App {
         if self.draft.drv_printer == self.draft.printer && !self.draft.drv_mode.is_empty() { Some(from_hex(&self.draft.drv_mode)) } else { None }
     }
 
-    /// Rilegge le preferenze del driver: quelle salvate con «Impostazioni driver stampante…», altrimenti le predefinite.
+    /// Rilegge le preferenze del driver: prima come è impostato adesso il driver, poi le impostazioni salvate con
+    /// «Impostazioni driver stampante…». Così una modifica fatta nel driver si vede subito nella finestra di stampa.
     fn refresh_driver(&mut self) {
         let dm = self.saved_devmode();
-        self.drv_info = spool::driver_prefs(&self.draft.printer, dm.as_deref());
+        self.drv_info = spool::driver_prefs(&self.draft.printer, None).filter(|p| p.duplex != 0)
+            .or_else(|| spool::driver_prefs(&self.draft.printer, dm.as_deref()));
+    }
+
+    /// Allinea il fronte/retro alle impostazioni del driver (usato da «Stampa subito», che non apre la finestra).
+    fn sync_duplex_from_driver(&mut self) {
+        let dm = if self.st.drv_printer == self.st.printer && !self.st.drv_mode.is_empty() { Some(from_hex(&self.st.drv_mode)) } else { None };
+        let p = spool::driver_prefs(&self.st.printer, None).filter(|p| p.duplex != 0)
+            .or_else(|| spool::driver_prefs(&self.st.printer, dm.as_deref()));
+        if let Some(d) = p.and_then(|p| DuplexMode::from_driver(p.duplex)) { self.st.duplex = d; }
     }
 
     /// Spunta Verticale oppure Orizzontale in base al fronte/retro salvato nel driver.
@@ -1589,6 +1604,12 @@ impl App {
         let n = self.docs[di].sizes.len();
         // le impostazioni del driver valgono solo per la stampante per cui sono state fatte
         if self.draft.drv_printer != self.draft.printer { self.draft.drv_mode.clear(); }
+        // a ogni apertura il fronte/retro riparte da come è impostato il driver (anche se è stato cambiato nel frattempo)
+        if self.drv_sync {
+            self.drv_sync = false;
+            self.refresh_driver();
+            self.duplex_from_driver();
+        }
         // cambiando stampante le selezioni ripartono dalle preferenze salvate nel driver (colore/b/n, fronte/retro, copie)
         if self.drv_key != self.draft.printer {
             self.drv_key = self.draft.printer.clone();
@@ -1684,7 +1705,7 @@ impl App {
                             ui.horizontal_wrapped(|ui| {
                                 ui.label("Fronte/retro");
                                 ui.radio_value(&mut self.draft.duplex, DuplexMode::Fronte, "Fronte")
-                                    .on_hover_text("Solo fronte: una pagina per foglio, senza fronte/retro");
+                                    .on_hover_text("Come è impostato il driver: se non fa fronte/retro si stampa una sola facciata");
                                 ui.radio_value(&mut self.draft.duplex, DuplexMode::Vertical, "Verticale")
                                     .on_hover_text("Fronte/retro verticale: la pagina si gira sul lato lungo, come un libro");
                                 ui.radio_value(&mut self.draft.duplex, DuplexMode::Horizontal, "Orizzontale")
@@ -2398,7 +2419,7 @@ impl eframe::App for App {
         // ---- azioni ----
         if o { self.pick(); }
         if let Some(i) = cur_doc.filter(|&i| i < self.docs.len()) {
-            if pd { self.show_print = true; self.draft = self.st.clone(); self.prev = 0; self.pv = None; self.pv_raw = None; }
+            if pd { self.show_print = true; self.drv_sync = true; self.draft = self.st.clone(); self.prev = 0; self.pv = None; self.pv_raw = None; }
             if q { self.print_one(i); }
         }
         if all { self.print_all(); }

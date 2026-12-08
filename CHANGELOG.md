@@ -1,5 +1,15 @@
 # Novità
 
+## PDF Reader CP 3.15
+Programma opensource progettato da Peppe CP con l'aiuto della IA.
+
+### Novità
+- **Fronte/retro automatico anche con «Stampa subito»**: la scelta segue le impostazioni del driver come nella finestra Stampa e il programma non forza più una sola facciata; se il driver stampa fronte/retro, la stampa subito usa il fronte/retro del driver.
+- **Lettura del fronte/retro più affidabile**: il lato di rilegatura viene letto dal driver anche quando il driver non lo segnala tra i campi standard del DEVMODE.
+- **Anteprima orizzontale già all'apertura**: con il driver impostato su fronte/retro orizzontale il pulsante **Orizzontale** è già spuntato e l'anteprima è ruotata subito, senza scelta manuale. L'aggiornamento avviene a ogni apertura della finestra Stampa, cambiando stampante o modificando le impostazioni del driver.
+- **Note della release**: la descrizione della release elenca tutte le funzioni del programma (file `RELEASE_NOTES.md`), README aggiornato.
+- Versione del programma portata alla 3.15.
+
 ## PDF Reader CP 3.14
 Programma opensource progettato da Peppe CP con l'aiuto della IA.
 
