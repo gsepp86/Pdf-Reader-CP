@@ -1,5 +1,15 @@
 # Novità
 
+## PDF Reader CP 3.14
+Programma opensource progettato da Peppe CP con l'aiuto della IA.
+
+### Novità
+- **Fronte/retro senza «Come il driver»**: in **Stampa…**, nel riquadro della stampante, restano solo **Fronte** (solo facciata), **Verticale** (rilegatura sul lato lungo) e **Orizzontale** (rilegatura sul lato corto).
+- **Scelta automatica dal driver**: aprendo la finestra di stampa il pulsante del fronte/retro è già spuntato secondo le impostazioni salvate nel driver (fronte/retro orizzontale → **Orizzontale**, verticale → **Verticale**, una sola facciata → **Fronte**). L'aggiornamento avviene anche cambiando stampante o modificando le proprietà del driver, e la scelta resta modificabile a mano.
+- **Anteprima ruotata con il fronte/retro orizzontale**: il foglio nell'anteprima viene ruotato di 90°, così si vede subito la disposizione della pagina sul foglio.
+- **Dimensioni reali (100%) come scala predefinita**: la stampa parte da **Dimensioni reali (100%)** invece di «Adatta alla pagina», per non alterare la formattazione delle pagine. Le altre scelte restano disponibili.
+- Versione del programma portata alla 3.14.
+
 ## PDF Reader CP 3.13
 Programma opensource progettato da Peppe CP con l'aiuto della IA.
 

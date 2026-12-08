@@ -1,4 +1,4 @@
-# PDF Reader CP 3.13
+# PDF Reader CP 3.14
 
 **Lettore PDF avanzato con gestione multi-scheda e strumenti professionali di stampa.**
 
@@ -54,7 +54,7 @@ Una delle caratteristiche più complete di PDF Reader CP è il sistema di stampa
 - Anteprima dettagliata prima della stampa.
 - Impostazioni e anteprima affiancate nella finestra di stampa.
 - Numero di copie personalizzabile.
-- Stampa fronte/retro **verticale** (rilegatura sul lato lungo) o **orizzontale** (rilegatura sul lato corto), oppure con l'impostazione del driver.
+- Stampa **solo fronte** oppure fronte/retro **verticale** (rilegatura sul lato lungo) o **orizzontale** (rilegatura sul lato corto): la scelta parte da come è impostato il driver, e con il fronte/retro orizzontale l'anteprima si ruota.
 - Stampa fascicolata o non fascicolata.
 - Intervallo di pagine personalizzato.
 - Modalità **Escludi**, per stampare tutte le pagine tranne quelle selezionate.
@@ -189,6 +189,13 @@ Altri comandi sono disponibili direttamente nei menu e nelle barre degli strumen
 - Barra delle schede con scorrimento automatico quando necessario.
 - Interfaccia compatta e organizzata.
 - Finestra principale avviata ingrandita.
+
+## 🆕 Novità della versione 3.14
+- **Fronte/retro più semplice**: in **Stampa…**, nel riquadro della stampante, l'opzione **Come il driver** è stata tolta. Restano **Fronte** (solo facciata), **Verticale** (rilegatura sul lato lungo, come un libro) e **Orizzontale** (rilegatura sul lato corto, come un blocco a fisarmonica).
+- **Scelta automatica dal driver**: aprendo la finestra di stampa il pulsante giusto è già spuntato in base a come è impostato il driver (se il driver è su fronte/retro orizzontale viene spuntato **Orizzontale**, se è verticale **Verticale**, se stampa una sola facciata **Fronte**). Cambiando stampante o aprendo **Impostazioni driver stampante…** la scelta si aggiorna da sola; resta comunque modificabile a mano.
+- **Anteprima ruotata**: con il fronte/retro **Orizzontale** l'anteprima del foglio viene ruotata di 90°, così si vede subito come la pagina si presenta sul foglio.
+- **Dimensioni reali (100%) predefinite**: la scala di stampa parte da **Dimensioni reali (100%)** invece di «Adatta alla pagina», per mantenere invariata la formattazione delle pagine. Resta possibile scegliere «Adatta alla pagina» o «Proporzione personalizzata».
+- Versione del programma portata alla 3.14.
 
 ## 🆕 Novità della versione 3.13
 - **Fronte/retro verticale o orizzontale**: in **Stampa…**, nel riquadro della stampante, si sceglie il fronte/retro tra **Verticale** (rilegatura sul lato lungo, come un libro) e **Orizzontale** (rilegatura sul lato corto, come un blocco a fisarmonica), oltre a **Come il driver**. La scelta vale per l'anteprima, per la stampa, per **Stampa subito**, per **STAMPA TUTTO**, per la stampa a gruppo e per le impostazioni predefinite personali.
