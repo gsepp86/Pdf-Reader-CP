@@ -812,7 +812,7 @@ struct App {
 }
 
 impl App {
-    fn new(cc: &eframe::CreationContext, listener: Option<std::net::TcpListener>, init: Vec<PathBuf>) -> Self {
+    fn new(cc: &eframe::CreationContext, listener: Option<std::net::TcpListener>, init: Vec<PathBuf>, print: bool) -> Self {
         let exe = std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf())).unwrap_or_default();
         let lib = Pdfium::pdfium_platform_library_name_at_path(&exe);
         let bind = match Pdfium::bind_to_library(lib).or_else(|_| Pdfium::bind_to_system_library()) {
@@ -844,7 +844,16 @@ impl App {
         let ipc = listener.map(|l| { let (tx, rx) = std::sync::mpsc::channel(); serve(l, tx, cc.egui_ctx.clone()); rx });
         let mut app = App { pdfium, docs: vec![], tab: Tab::Home, draft: st.clone(), st, printers, show_print: false, prev: 0, pv: None, msg: String::new(), msg_at: None, logo, fs: false, show_info: false, scroll_tab: false, ipc, started: false, sel: None, paper: A4, paper_key: (String::new(), String::new()), pv_raw: None, pv_gen: 0, last_size: (0, 0), last_change: Instant::now(), pan: start_pan, search: String::new(), search_hit: None, search_focus: false, jump: false, show_cfg: false, cfg: Settings::default(), cfg_tab: 0, show_pall: false, pa_mode: false, over_acc: 0.0, over_at: Instant::now(), edge: (true, false), scroll_reset: None, tabs_overflow: false, task: vec![], tab_drag: None, next_id: 1, quick_rect: egui::Rect::NOTHING, pwd_req: None, pwd_queue: vec![], upd: Upd::None, upd_rx: None, drv_key: String::new(), drv_info: None, drv_sync: false, grp_use: false, grp_pages: vec![], thumb_panel, facing, thumbs: HashMap::new() };
         for a in init { app.open(a); }
+        // avvio con --print: il PDF si apre e parte subito la finestra Stampa personalizzata
+        if print && matches!(app.tab, Tab::Doc(_)) { app.open_print_dialog(); }
         app
+    }
+
+    /// Mostra la finestra Stampa del documento corrente con le impostazioni attuali.
+    fn open_print_dialog(&mut self) {
+        if !matches!(self.tab, Tab::Doc(_)) { return; }
+        self.show_print = true; self.drv_sync = true; self.draft = self.st.clone();
+        self.prev = 0; self.pv = None; self.pv_raw = None;
     }
 
     /// Sposta una scheda (trascinandola): STAMPA TUTTO stampa le schede nell'ordine in cui sono disposte.
@@ -2116,7 +2125,13 @@ impl eframe::App for App {
             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
             ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
         }
-        for m in msgs { if let Ipc::Open(p) = m { self.open(p); } }
+        for m in msgs {
+            match m {
+                Ipc::Open(p) => self.open(p),
+                Ipc::Print(p) => { self.open(p); self.open_print_dialog(); }
+                Ipc::Focus => {}
+            }
+        }
         let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect());
         for p in dropped { self.open(p); }
         let (mut o, mut pd, mut q, mut all) = (false, false, false, false);
@@ -2610,17 +2625,17 @@ impl eframe::App for App {
 // ---------- istanza unica: un secondo avvio passa i PDF al programma gia' aperto ----------
 const IPC_ADDR: &str = "127.0.0.1:47653"; // solo localhost
 const IPC_HELLO: &str = "PDFReaderCP/1";
-enum Ipc { Open(PathBuf), Focus }
+enum Ipc { Open(PathBuf), Print(PathBuf), Focus }
 
 /// Ok(Some(listener)) = siamo la prima istanza. Err(()) = c'e' gia' un'istanza e le abbiamo passato i file: uscire.
-fn single_instance(args: &[PathBuf]) -> Result<Option<std::net::TcpListener>, ()> {
+fn single_instance(args: &[PathBuf], print: bool) -> Result<Option<std::net::TcpListener>, ()> {
     match std::net::TcpListener::bind(IPC_ADDR) {
         Ok(l) => Ok(Some(l)),
-        Err(_) => if forward(args) { Err(()) } else { Ok(None) }, // porta occupata da altro: si parte comunque
+        Err(_) => if forward(args, print) { Err(()) } else { Ok(None) }, // porta occupata da altro: si parte comunque
     }
 }
 
-fn forward(args: &[PathBuf]) -> bool {
+fn forward(args: &[PathBuf], print: bool) -> bool {
     let Ok(addr) = IPC_ADDR.parse::<std::net::SocketAddr>() else { return false };
     let Ok(mut s) = std::net::TcpStream::connect_timeout(&addr, Duration::from_millis(800)) else { return false };
     let _ = s.set_read_timeout(Some(Duration::from_millis(2000)));
@@ -2628,7 +2643,9 @@ fn forward(args: &[PathBuf]) -> bool {
     unsafe { let _ = windows::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow(u32::MAX); } // permette all'altra finestra di portarsi in primo piano
     let mut msg = format!("{IPC_HELLO}\n");
     if args.is_empty() { msg.push_str("FOCUS\n"); }
-    for a in args { msg.push_str(&format!("OPEN\t{}\n", a.to_string_lossy())); }
+    // --print: il programma gia' aperto apre il PDF e mostra subito la finestra Stampa
+    let cmd = if print { "PRINT" } else { "OPEN" };
+    for a in args { msg.push_str(&format!("{cmd}\t{}\n", a.to_string_lossy())); }
     msg.push_str("END\n");
     if s.write_all(msg.as_bytes()).is_err() { return false; }
     let mut r = String::new();
@@ -2648,9 +2665,14 @@ fn serve(lst: std::net::TcpListener, tx: std::sync::mpsc::Sender<Ipc>, ctx: egui
                 let l = line.trim_end_matches(['\r', '\n']);
                 if l == "END" { break; }
                 if l == "FOCUS" { let _ = tx.send(Ipc::Focus); }
+
                 else if let Some(p) = l.strip_prefix("OPEN\t") {
                     let p = PathBuf::from(p);
                     if p.is_file() { let _ = tx.send(Ipc::Open(p)); }
+                }
+                else if let Some(p) = l.strip_prefix("PRINT\t") {
+                    let p = PathBuf::from(p);
+                    if p.is_file() { let _ = tx.send(Ipc::Print(p)); }
                 }
             }
             let _ = (&s).write_all(format!("{IPC_HELLO}\n").as_bytes());
@@ -2659,10 +2681,28 @@ fn serve(lst: std::net::TcpListener, tx: std::sync::mpsc::Sender<Ipc>, ctx: egui
     });
 }
 
+/// Riga di comando: `--print [file]` apre il PDF e mostra la finestra Stampa (usato dal plugin LibreOffice).
+fn parse_args() -> (Vec<PathBuf>, bool) {
+    let (mut files, mut print) = (Vec::new(), false);
+    for a in std::env::args().skip(1) {
+        if a == "--print" || a == "-p" { print = true; continue; }
+        if let Some(p) = a.strip_prefix("--print=") {
+            print = true;
+            if p.is_empty() { continue; }
+            let p = PathBuf::from(p);
+            files.push(std::path::absolute(&p).unwrap_or(p));
+            continue;
+        }
+        let p = PathBuf::from(&a);
+        files.push(std::path::absolute(&p).unwrap_or(p));
+    }
+    (files, print)
+}
+
 fn main() -> eframe::Result<()> {
-    let args: Vec<PathBuf> = std::env::args().skip(1).map(|a| { let p = PathBuf::from(a); std::path::absolute(&p).unwrap_or(p) }).collect();
+    let (args, print) = parse_args();
     // se il programma e' gia' aperto, i PDF si aprono li' (in nuove schede) e questo processo termina
-    let listener = match single_instance(&args) { Ok(l) => l, Err(()) => return Ok(()) };
+    let listener = match single_instance(&args, print) { Ok(l) => l, Err(()) => return Ok(()) };
     let cfg0 = Settings::load();
     let icon = eframe::icon_data::from_png_bytes(ICON).expect("icona");
     // Finestra ingrandita fin dall'apertura: su Windows with_inner_size insieme a with_maximized fa
@@ -2683,5 +2723,5 @@ fn main() -> eframe::Result<()> {
         persist_window: false,
         ..Default::default()
     };
-    eframe::run_native("PDF Reader CP", opts, Box::new(move |cc| Ok(Box::new(App::new(cc, listener, args)))))
+    eframe::run_native("PDF Reader CP", opts, Box::new(move |cc| Ok(Box::new(App::new(cc, listener, args, print)))))
 }

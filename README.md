@@ -195,8 +195,12 @@ Altri comandi sono disponibili direttamente nei menu e nelle barre degli strumen
 - **Lettura del fronte/retro più affidabile**: il lato di rilegatura viene letto dal driver anche quando il driver non lo dichiara tra i campi standard delle sue impostazioni, così il pulsante giusto viene spuntato più spesso.
 - **Impostazioni del driver prese da Windows**: fronte/retro e orientamento vengono letti dalla configurazione salvata da Windows per la stampante, non solo dai valori predefiniti del driver. Se il driver è già impostato su fronte/retro orizzontale, la finestra Stampa seleziona subito **Orizzontale** con l'anteprima ruotata e anche **Stampa subito** segue quella scelta.
 - **Anteprima orizzontale già all'apertura**: se il driver è impostato su fronte/retro orizzontale, aprendo la finestra Stampa il pulsante **Orizzontale** è già selezionato e l'anteprima è subito ruotata, senza doverlo scegliere a mano. La scelta si aggiorna a ogni apertura della finestra, cambiando stampante o modificando le proprietà del driver.
+- **Plugin per LibreOffice**: nuova opzione `--print "file.pdf"` nella riga di comando. Apre il PDF e mostra subito la finestra Stampa, così l'estensione **PDF Reader CP per LibreOffice** può usare la finestra di stampa personalizzata al posto di quella di LibreOffice.
 - **Note della release complete**: la pagina della release elenca ora tutte le funzioni del programma e il README è aggiornato.
 - Versione del programma portata alla 3.15.
+
+### 🧩 Plugin per LibreOffice
+Nel repository [Pdf-Reader-CP-LibreOffice](https://github.com/gsepp86/Pdf-Reader-CP-LibreOffice) è disponibile l'estensione che sostituisce la finestra di stampa di LibreOffice con quella di PDF Reader CP. Per usarla serve PDF Reader CP 3.15 o successivo.
 
 ## 🆕 Novità della versione 3.14
 - **Fronte/retro più semplice**: in **Stampa…**, nel riquadro della stampante, l'opzione **Come il driver** è stata tolta. Restano **Fronte** (solo facciata), **Verticale** (rilegatura sul lato lungo, come un libro) e **Orizzontale** (rilegatura sul lato corto, come un blocco a fisarmonica).
