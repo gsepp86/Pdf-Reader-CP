@@ -1,5 +1,60 @@
 # Novità
 
+## PDF Reader CP 3.16
+Programma opensource progettato da Peppe CP con l'aiuto della IA.
+
+### Novità
+- **Installazione diretta dalla finestra Info**: accanto al link di GitHub c'è il nuovo tasto **Installa l'ultima versione**. Scarica da solo l'installer della versione più recente e lo avvia: non serve aprire il sito GitHub. Chiede conferma, perché PDF Reader CP si chiude per aggiornare i file.
+- Il tasto si usa anche quando **Cerca aggiornamenti** trova una versione più recente: al posto di «Apri la pagina per scaricarla» c'è **Installa la versione X**.
+- Versione del programma portata alla 3.16.
+
+## PDF Reader CP 3.15
+Programma opensource progettato da Peppe CP con l'aiuto della IA.
+
+### Novità
+- **Fronte/retro automatico anche con «Stampa subito»**: la scelta segue le impostazioni del driver come nella finestra Stampa e il programma non forza più una sola facciata; se il driver stampa fronte/retro, la stampa subito usa il fronte/retro del driver.
+- **Lettura del fronte/retro più affidabile**: il lato di rilegatura viene letto dal driver anche quando il driver non lo segnala tra i campi standard del DEVMODE.
+- **Impostazioni del driver prese da Windows**: fronte/retro e orientamento vengono letti dal DEVMODE salvato da Windows per la stampante (per-utente, poi globale). Con il driver già impostato su fronte/retro orizzontale la finestra Stampa seleziona **Orizzontale**, ruota subito l'anteprima e «Stampa subito» usa la stessa impostazione.
+- **Anteprima orizzontale già all'apertura**: con il driver impostato su fronte/retro orizzontale il pulsante **Orizzontale** è già spuntato e l'anteprima è ruotata subito, senza scelta manuale. L'aggiornamento avviene a ogni apertura della finestra Stampa, cambiando stampante o modificando le impostazioni del driver.
+- **Note della release**: la descrizione della release elenca tutte le funzioni del programma (file `RELEASE_NOTES.md`), README aggiornato.
+- Versione del programma portata alla 3.15.
+
+## PDF Reader CP 3.14
+Programma opensource progettato da Peppe CP con l'aiuto della IA.
+
+### Novità
+- **Fronte/retro senza «Come il driver»**: in **Stampa…**, nel riquadro della stampante, restano solo **Fronte** (solo facciata), **Verticale** (rilegatura sul lato lungo) e **Orizzontale** (rilegatura sul lato corto).
+- **Scelta automatica dal driver**: aprendo la finestra di stampa il pulsante del fronte/retro è già spuntato secondo le impostazioni salvate nel driver (fronte/retro orizzontale → **Orizzontale**, verticale → **Verticale**, una sola facciata → **Fronte**). L'aggiornamento avviene anche cambiando stampante o modificando le proprietà del driver, e la scelta resta modificabile a mano.
+- **Anteprima ruotata con il fronte/retro orizzontale**: il foglio nell'anteprima viene ruotato di 90°, così si vede subito la disposizione della pagina sul foglio.
+- **Dimensioni reali (100%) come scala predefinita**: la stampa parte da **Dimensioni reali (100%)** invece di «Adatta alla pagina», per non alterare la formattazione delle pagine. Le altre scelte restano disponibili.
+- Versione del programma portata alla 3.14.
+
+## PDF Reader CP 3.13
+Programma opensource progettato da Peppe CP con l'aiuto della IA.
+
+### Novità
+- **Fronte/retro verticale o orizzontale**: in **Stampa…**, nel riquadro della stampante, il fronte/retro si sceglie tra **Verticale** (rilegatura sul lato lungo, come un libro), **Orizzontale** (rilegatura sul lato corto, come un blocco a fisarmonica) e **Come il driver**.
+- La scelta viene salvata con le altre impostazioni, quindi vale per **Stampa subito**, per **STAMPA TUTTO**, per la stampa a gruppo e per le impostazioni predefinite personali.
+- Versione del programma portata alla 3.13.
+
+## PDF Reader CP 3.12
+Programma opensource progettato da Peppe CP con l'aiuto della IA.
+
+### Novità
+- **Regolazione dei colori in stampa**: in **Stampa… > Colore, luminosità, contrasto e inversione** c'è il nuovo cursore **Colori** (Tenui/Vivi) accanto a Scuro-Chiaro e Contrasto. Vale con **Colori** e **Automatico**: a -100 la stampa diventa in scala di grigi, a 0 resta come il PDF, a +100 le tinte sono più vive. Con **Bianco e nero** il cursore è disattivato, perché il grigio non ha colori da regolare.
+- **Inverti i colori**: nuovo tasto **Inverti i colori (negativo)**, valido in tutte le modalità, compreso il bianco e nero: le pagine vengono stampate come un negativo (il bianco diventa nero e viceversa), utile per risparmiare toner o per documenti dallo sfondo scuro.
+- Le nuove regolazioni si vedono subito nell'anteprima e valgono per la stampa e per il **PDF immagine** di **Salva in PDF…**; la finestra **STAMPA TUTTO** segnala quando i colori sono invertiti.
+- Il tasto **Azzera** ora riporta a zero luminosità, contrasto e colori e toglie l'inversione.
+- Versione del programma portata alla 3.12.
+
+## PDF Reader CP 3.11
+Programma opensource progettato da Peppe CP con l'aiuto della IA.
+
+### Novità
+- **La finestra di stampa prende più spazio orizzontale**: nelle impostazioni di stampa le impostazioni e l'anteprima del foglio sono affiancate, così la finestra è più larga e non è più lunga.
+- **Finestra di stampa compatta in due colonne**: a sinistra tutte le impostazioni in riquadri della stessa larghezza (stampante con copie, fascicola e intervallo pagine nello stesso riquadro, pagine per foglio e scala, poster, colore, salva in PDF) con testi essenziali, a destra l'anteprima del foglio più bassa: la finestra resta contenuta in altezza e i pulsanti **Stampa**, **Salva in PDF…** e **Annulla** sono sempre visibili, senza scorrere.
+- Versione del programma portata alla 3.11.
+
 ## PDF Reader CP 3.10
 Programma opensource progettato da Peppe CP con l'aiuto della IA.
 
