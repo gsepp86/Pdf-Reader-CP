@@ -846,7 +846,7 @@ struct App {
     st: Settings, draft: Settings, printers: Vec<String>,
     show_print: bool, prev: usize, pv: Option<(PvKey, egui::TextureHandle)>,
     msg: String, msg_at: Option<Instant>, logo: egui::TextureHandle, fs: bool, show_info: bool, scroll_tab: bool,
-    ipc: Option<std::sync::mpsc::Receiver<Ipc>>, started: bool, sel: Option<Sel>, paper: (f32, f32), paper_key: (String, String),
+    ipc: Option<std::sync::mpsc::Receiver<Ipc>>, boot: u8, boot_frames: u8, sel: Option<Sel>, paper: (f32, f32), paper_key: (String, String),
     pv_raw: Option<(RawKey, usize, usize, Vec<u8>)>, pv_gen: u64, last_size: (i32, i32), last_change: Instant,
     pan: bool, search: String, search_hit: Option<(usize, usize)>, search_focus: bool, jump: bool,
     show_cfg: bool, cfg: Settings, cfg_tab: usize,
@@ -891,7 +891,7 @@ impl App {
         detect_byte_order(pdfium);
         let start_pan = st.start_pan;
         let ipc = listener.map(|l| { let (tx, rx) = std::sync::mpsc::channel(); serve(l, tx, cc.egui_ctx.clone()); rx });
-        let mut app = App { pdfium, docs: vec![], tab: Tab::Home, draft: st.clone(), st, printers, show_print: false, prev: 0, pv: None, msg: String::new(), msg_at: None, logo, fs: false, show_info: false, scroll_tab: false, ipc, started: false, sel: None, paper: A4, paper_key: (String::new(), String::new()), pv_raw: None, pv_gen: 0, last_size: (0, 0), last_change: Instant::now(), pan: start_pan, search: String::new(), search_hit: None, search_focus: false, jump: false, show_cfg: false, cfg: Settings::default(), cfg_tab: 0, show_pall: false, pa_mode: false, over_acc: 0.0, over_at: Instant::now(), edge: (true, false), scroll_reset: None, tabs_overflow: false, task: vec![], tab_drag: None, next_id: 1, quick_rect: egui::Rect::NOTHING, pwd_req: None, pwd_queue: vec![], upd: Upd::None, upd_rx: None, inst: Inst::None, inst_rx: None, drv_key: String::new(), drv_info: None, drv_sync: false, grp_use: false, grp_pages: vec![], thumb_panel, facing, thumbs: HashMap::new() };
+        let mut app = App { pdfium, docs: vec![], tab: Tab::Home, draft: st.clone(), st, printers, show_print: false, prev: 0, pv: None, msg: String::new(), msg_at: None, logo, fs: false, show_info: false, scroll_tab: false, ipc, boot: 0, boot_frames: 0, sel: None, paper: A4, paper_key: (String::new(), String::new()), pv_raw: None, pv_gen: 0, last_size: (0, 0), last_change: Instant::now(), pan: start_pan, search: String::new(), search_hit: None, search_focus: false, jump: false, show_cfg: false, cfg: Settings::default(), cfg_tab: 0, show_pall: false, pa_mode: false, over_acc: 0.0, over_at: Instant::now(), edge: (true, false), scroll_reset: None, tabs_overflow: false, task: vec![], tab_drag: None, next_id: 1, quick_rect: egui::Rect::NOTHING, pwd_req: None, pwd_queue: vec![], upd: Upd::None, upd_rx: None, inst: Inst::None, inst_rx: None, drv_key: String::new(), drv_info: None, drv_sync: false, grp_use: false, grp_pages: vec![], thumb_panel, facing, thumbs: HashMap::new() };
         for a in init { app.open(a); }
         app
     }
@@ -2165,12 +2165,47 @@ fn mi(ui: &mut egui::Ui, text: &str, shortcut: &str, en: bool) -> bool {
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _f: &mut eframe::Frame) {
         let before = self.st.clone();
-        if !self.started {
-            self.started = true;
-            // La finestra nasce gia' ingrandita (with_maximized): qui si interviene solo se il sistema
-            // l'ha aperta ridotta, cosi' non si vede alcun ridimensionamento all'avvio.
-            if self.st.start_max && !self.st.background && ctx.input(|i| i.viewport().maximized == Some(false)) {
+        // Avvio finestra: su Windows/eframe lo stato puo' dire "ingrandita" mentre il rettangolo
+        // resta quello ridotto e spostato in basso (succede soprattutto con with_active(false),
+        // cioe' "secondo piano", e con la finestra senza bordi). Quindi non basta controllare
+        // `maximized`: si verifica anche che la larghezza reale copra quasi tutto il monitor e,
+        // se non e' cosi', si forza un ripristino+ingrandimento nei primi fotogrammi.
+        // La dimensione minima si applica solo a finestra assestata: impostarla alla creazione,
+        // insieme a with_maximized, e' una delle cause del rettangolo sbagliato.
+        if self.boot < 3 {
+            self.boot_frames += 1;
+            ctx.request_repaint();
+            let (maxed, inner_w, monitor_w) = ctx.input(|i| {
+                let v = i.viewport();
+                (v.maximized, v.inner_rect.map(|r| r.width()), v.monitor_size.map(|s| s.x))
+            });
+            let really_max = maxed == Some(true) && match (inner_w, monitor_w) {
+                (Some(w), Some(m)) if m > 0.0 => w >= m * 0.92,
+                _ => true,
+            };
+            if !self.st.start_max || really_max {
+                if self.boot_frames >= 3 {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(egui::vec2(800.0, 500.0)));
+                    self.boot = 3;
+                }
+            } else if self.boot == 0 && self.boot_frames >= 3 {
+                if maxed == Some(true) {
+                    // dice ingrandita ma il rettangolo e' quello ridotto: Maximized(true) da solo
+                    // sarebbe un no-op, serve prima ripristinare
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(false));
+                    self.boot = 1;
+                } else {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true));
+                    self.boot = 2;
+                }
+                self.boot_frames = 0;
+            } else if self.boot == 1 && self.boot_frames >= 2 {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true));
+                self.boot = 2;
+                self.boot_frames = 0;
+            } else if self.boot == 2 && self.boot_frames >= 5 {
+                ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(egui::vec2(800.0, 500.0)));
+                self.boot = 3;
             }
         }
         // PDF inviati da un secondo avvio del programma: si aprono qui, in nuove schede
@@ -2748,19 +2783,28 @@ fn main() -> eframe::Result<()> {
     let listener = match single_instance(&args) { Ok(l) => l, Err(()) => return Ok(()) };
     let cfg0 = Settings::load();
     let icon = eframe::icon_data::from_png_bytes(ICON).expect("icona");
-    // Finestra ingrandita fin dall'apertura: su Windows with_inner_size insieme a with_maximized fa
-    // aprire la finestra ridotta (bug di eframe), quindi la dimensione iniziale si imposta solo quando
-    // NON deve partire ingrandita.
+    // Finestra ingrandita fin dall'apertura: su Windows with_inner_size (e anche la dimensione
+    // minima) insieme a with_maximized puo' far aprire la finestra ridotta e spostata in basso,
+    // pur risultando "ingrandita" (bug di eframe/winit, peggio con with_active(false) per il
+    // secondo piano e con le decorazioni disattivate). Quindi dimensione iniziale e minima si
+    // impostano solo quando NON deve partire ingrandita; la minima viene poi applicata nei
+    // primi fotogrammi, a finestra assestata (vedi `boot` in update).
+    // Se invece parte ridotta deve nascere centrata: senza `centered` Windows la mette nella
+    // posizione a cascata predefinita, cioe' piu' in basso a destra, mai al centro.
     let mut viewport = egui::ViewportBuilder::default()
-        .with_min_inner_size([800.0, 500.0])
         .with_maximized(cfg0.start_max)
         .with_active(!cfg0.background)
         .with_decorations(false)
         .with_icon(icon)
         .with_title("PDF Reader CP");
-    if !cfg0.start_max { viewport = viewport.with_inner_size([1200.0, 760.0]); }
+    if !cfg0.start_max {
+        viewport = viewport.with_inner_size([1200.0, 760.0]).with_min_inner_size([800.0, 500.0]);
+    }
     let opts = eframe::NativeOptions {
         viewport,
+        // centrata solo da ridotta: con la finestra ingrandita eframe calcolerebbe comunque una
+        // posizione (su una dimensione presunta 800x600) che puo' spostare il rettangolo ingrandito
+        centered: !cfg0.start_max,
         // se eframe ripristina la dimensione salvata ignora with_maximized: la finestra deve sempre
         // rispettare la scelta "Avvia sempre ingrandita".
         persist_window: false,
