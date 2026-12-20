@@ -1,5 +1,13 @@
 # PDF Reader CP 3.16
 
+## Anteprima
+
+![Schermata principale di PDF Reader CP su Windows](<assets/Schermata principale (menu File aperto).png>)
+
+![Anteprima di stampa, 4 pagine su 1](<assets/Anteprima di stampa (4 su 1).png>)
+
+![Impostazioni di PDF Reader CP](<assets/Impostazioni (File › Impostazioni).png>)
+
 **Lettore PDF avanzato con gestione multi-scheda e strumenti professionali di stampa.**
 
 PDF Reader CP è un programma open source sviluppato da **Peppe CP con l'aiuto dell'intelligenza artificiale**, progettato per rendere la lettura, la gestione e soprattutto la stampa di documenti PDF più semplice, veloce e flessibile.
