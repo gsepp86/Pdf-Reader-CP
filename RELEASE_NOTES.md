@@ -1,12 +1,15 @@
-# PDF Reader CP 3.16
+# PDF Reader CP 3.17
 
 **Lettore PDF avanzato per Windows, con gestione multi-scheda e strumenti professionali di stampa.**
 Programma open source sviluppato da **Peppe CP con l'aiuto dell'intelligenza artificiale**, realizzato in **Rust** con interfaccia egui e motore PDFium.
 
-## 🆕 Novità della versione 3.16
-- **Installazione diretta dalla finestra Info**: accanto al link di GitHub c'è il nuovo tasto **Installa l'ultima versione**. Scarica da solo l'installer della versione più recente e lo avvia: non serve aprire il sito GitHub. Il programma chiede conferma, perché si chiude per aggiornare i file.
-- **Aggiornamento in un clic**: quando **Cerca aggiornamenti** trova una versione più recente compare **Installa la versione X**, che scarica e avvia l'installer allo stesso modo.
-- Restano valide le novità della 3.15: fronte/retro letto dal driver anche con **Stampa subito** e anteprima orizzontale già all'apertura della finestra Stampa.
+## 🆕 Novità della versione 3.17
+- **STAMPA TUTTO più semplice**: finestra sobria con caratteri moderati; le copie che stanno per essere stampate sono in una sezione separata a sinistra e il **totale dei fogli** è in grande a destra, così si vede subito quanto verrà stampato.
+- **Unione di pagine tra schede nella stampa normale**: nella finestra **Stampa** si scelgono le pagine di ogni scheda aperta (per esempio pagina 1 di un file e pagina 4 di un altro) e si possono stampare insieme (**Stampa gruppo**) oppure unire in un nuovo PDF (**Unisci in PDF**), anche con 2, 4, 6, 9 o 16 pagine per foglio.
+- **Finestra di stampa regolata sul foglio**: se il foglio è orizzontale la finestra si allarga e l'anteprima è orizzontale e dritta, con le pagine affiancate; se è verticale resta come prima.
+- **Ingrandimento e riduzione personalizzati dal 10% al 400%**, con spostamento della pagina nel foglio anche fuori dai margini: la parte fuori viene tagliata, utile per ingrandire solo la zona che serve. Funziona anche con più pagine per foglio.
+- **Condividi nel menu File**: copia il file per incollarlo in WhatsApp o in una e-mail, apre WhatsApp o la posta, copia il percorso e mostra il file nella cartella.
+- Versione del programma portata alla 3.17.
 
 ---
 
