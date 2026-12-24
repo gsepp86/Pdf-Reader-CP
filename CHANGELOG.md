@@ -1,5 +1,11 @@
 # Novità
 
+## PDF Reader CP 3.18
+
+### Novità
+- **Tastiera nelle finestre**: **Invio** conferma l'azione principale (per esempio Stampa), **Esc** annulla o chiude, **Tab** e **Maiusc+Tab** si spostano tra campi e pulsanti con il fuoco ben visibile. Invio non attiva mai da solo azioni distruttive; nei campi di testo su una riga conferma solo il campo, senza stampare.
+- Versione del programma portata alla 3.18.
+
 ## PDF Reader CP 3.17
 Programma opensource progettato da Peppe CP con l'aiuto della IA.
 

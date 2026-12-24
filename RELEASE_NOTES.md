@@ -1,7 +1,11 @@
-# PDF Reader CP 3.17
+# PDF Reader CP 3.18
 
 **Lettore PDF avanzato per Windows, con gestione multi-scheda e strumenti professionali di stampa.**
 Programma open source sviluppato da **Peppe CP con l'aiuto dell'intelligenza artificiale**, realizzato in **Rust** con interfaccia egui e motore PDFium.
+
+## 🆕 Novità della versione 3.18
+- **Tastiera nelle finestre**: **Invio** conferma l'azione principale (per esempio Stampa), **Esc** annulla o chiude, **Tab** e **Maiusc+Tab** si spostano tra campi e pulsanti con il fuoco ben visibile. Invio non attiva mai da solo azioni distruttive; nei campi di testo su una riga conferma solo il campo, senza stampare.
+- Versione del programma portata alla 3.18.
 
 ## 🆕 Novità della versione 3.17
 - **STAMPA TUTTO più semplice**: finestra sobria con caratteri moderati; le copie che stanno per essere stampate sono in una sezione separata a sinistra e il **totale dei fogli** è in grande a destra, così si vede subito quanto verrà stampato.
