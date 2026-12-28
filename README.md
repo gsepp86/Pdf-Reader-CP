@@ -8,6 +8,7 @@
 
 ![Impostazioni di PDF Reader CP](<assets/Impostazioni (File › Impostazioni).png>)
 
+![Finestra di stampa compatta con impostazioni extra a tendina](docs/screenshots/stampa-impostazioni-extra.png)
 **Lettore PDF avanzato con gestione multi-scheda e strumenti professionali di stampa.**
 
 PDF Reader CP è un programma open source sviluppato da **Peppe CP con l'aiuto dell'intelligenza artificiale**, progettato per rendere la lettura, la gestione e soprattutto la stampa di documenti PDF più semplice, veloce e flessibile.
