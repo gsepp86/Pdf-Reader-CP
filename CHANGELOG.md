@@ -1,4 +1,10 @@
-# Novità
+# Changelog
+
+## 3.18.1 — stampa come PDF Pro CP (2026-12-28)
+
+- Numeri dei fogli in anteprima tutti visibili e scorrevoli, totale scritto grande sotto.
+- «Impostazioni extra» a tendina (unione schede, poster, colore, salva in PDF), chiusa di default.
+- Anteprima orizzontale più piccola.
 
 ## PDF Reader CP 3.18
 
