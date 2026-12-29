@@ -1,3 +1,8 @@
+# PDF Reader CP 3.18.4
+
+## Novità della 3.18.4
+- **Protezione con password al salvataggio**: quando salvi un PDF compare una piccola finestra con la spunta «Proteggi con password» (non attiva di partenza). Se la attivi, il file salvato si apre solo con la password scelta (cifratura AES-256); dopo l'apertura stampa, copia e modifica restano consentite.
+
 # PDF Reader CP 3.18
 
 **Lettore PDF avanzato per Windows, con gestione multi-scheda e strumenti professionali di stampa.**

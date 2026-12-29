@@ -1,4 +1,4 @@
-// PDF Reader CP 3.13 - Programma opensource progettato da Peppe CP con l'aiuto della IA.
+// PDF Reader CP 3.18.4 - Programma opensource progettato da Peppe CP con l'aiuto della IA.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use eframe::egui::{self, Button, Color32, RichText, Vec2};
 use pdfium_render::prelude::*;
@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, path::PathBuf, time::{Duration, Instant}};
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::sync::atomic::{AtomicBool, Ordering};
+mod pdfprotect; // spunta «Proteggi con password» al salvataggio PDF (AES-256)
 
 const ACCENT: Color32 = Color32::from_rgb(198, 47, 47);
 const BAR: Color32 = Color32::from_rgb(229, 231, 235);
@@ -13,7 +14,7 @@ const A4: (f32, f32) = (595.0, 842.0); // punti (1/72")
 const ICON: &[u8] = include_bytes!("../assets/icon.png");
 const DONATE_URL: &str = "https://paypal.me/PeppeCP";
 const GITHUB_URL: &str = "https://github.com/gsepp86/Pdf-Reader-CP";
-const VERSION: &str = "3.18";
+const VERSION: &str = "3.18.4";
 const NUPS: [u32; 6] = [1, 2, 4, 6, 9, 16]; // pagine per foglio
 const QUICK_SECS: u64 = 3; // secondi in cui si puo' annullare la stampa subito prima che parta
 
@@ -1327,7 +1328,7 @@ struct PrintTask {
     ids: Vec<u64>, items: Vec<(u64, usize)>, group: bool, st: Settings, di: usize, job: Option<spool::Job>,
     sheets: Vec<Sheet>, order: Vec<usize>, pos: usize, area: (f32, f32, f32),
     last: Option<(usize, usize, usize, Vec<u8>)>, total: usize, done: usize, cancel: bool, quick: bool, start: Instant,
-    pdf: Option<PathBuf>, pdf_pages: Vec<PdfPage>, jpgs: HashMap<usize, Vec<u8>>, // salvataggio in PDF invece della stampa
+    pdf: Option<PathBuf>, pdf_dest: Option<PathBuf>, pdf_pages: Vec<PdfPage>, jpgs: HashMap<usize, Vec<u8>>, // salvataggio in PDF: pdf=temporaneo, pdf_dest=destinazione finale
 }
 
 /// Richiesta di password per un PDF protetto.
@@ -1348,7 +1349,7 @@ enum Load { Ok, NeedPwd, Fail(String) }
 // - Tab/Maiusc+Tab girano solo dentro il dialogo (primo <-> ultimo controllo),
 //   nell'ordine in cui i controlli sono disegnati; il fuoco si vede dal bordo scuro.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Dlg { Pwd, Pall, Cfg, Print, Info }
+enum Dlg { Pwd, Pall, Cfg, Print, Info, Protect }
 #[derive(Default)]
 struct DlgFocus {
     seen: Option<Dlg>,                 // dialogo in cima al fotogramma precedente (fuoco iniziale)
@@ -1389,7 +1390,8 @@ fn sense_no_focus(click: bool, drag: bool) -> egui::Sense {
 impl App {
     /// Dialogo in cima: l'ultimo disegnato. Solo lui riceve Invio/Esc/Tab, gli altri sotto no.
     fn top_dlg(&self) -> Option<Dlg> {
-        if self.show_info { Some(Dlg::Info) }
+        if !self.pending_save.is_empty() { Some(Dlg::Protect) }
+        else if self.show_info { Some(Dlg::Info) }
         else if self.show_print { Some(Dlg::Print) }
         else if self.show_cfg { Some(Dlg::Cfg) }
         else if self.show_pall { Some(Dlg::Pall) }
@@ -1454,6 +1456,7 @@ struct App {
     over_acc: f32, over_at: Instant, edge: (bool, bool), scroll_reset: Option<bool>, tabs_overflow: bool,
     task: Vec<PrintTask>, tab_drag: Option<usize>, next_id: u64, quick_rect: egui::Rect,
     pwd_req: Option<PwdReq>, form_edit: Option<(usize, usize, String, bool)>, pwd_queue: Vec<PathBuf>,
+    pending_save: Vec<pdfprotect::PendingSave>,
     upd: Upd, upd_rx: Option<std::sync::mpsc::Receiver<Result<String, String>>>,
     inst: Inst, inst_rx: Option<std::sync::mpsc::Receiver<Result<String, String>>>,
     drv_key: String, drv_info: Option<spool::DriverPrefs>, drv_sync: bool,
@@ -1496,7 +1499,7 @@ impl App {
         detect_byte_order(pdfium);
         let start_pan = st.start_pan;
         let ipc = listener.map(|l| { let (tx, rx) = std::sync::mpsc::channel(); serve(l, tx, cc.egui_ctx.clone()); rx });
-        let mut app = App { pdfium, docs: vec![], tab: Tab::Home, draft: st.clone(), st, printers, show_print: false, prev: 0, pv: None, msg: String::new(), msg_at: None, logo, fs: false, show_info: false, scroll_tab: false, ipc, boot: 0, boot_frames: 0, sel: None, paper: A4, paper_key: (String::new(), String::new()), pv_raw: None, pv_gen: 0, last_size: (0, 0), last_change: Instant::now(), pan: start_pan, search: String::new(), search_hit: None, search_focus: false, jump: false, show_cfg: false, cfg: Settings::default(), cfg_tab: 0, show_pall: false, pa_mode: false, dlg_focus: DlgFocus::default(), over_acc: 0.0, over_at: Instant::now(), edge: (true, false), scroll_reset: None, tabs_overflow: false, task: vec![], tab_drag: None, next_id: 1, quick_rect: egui::Rect::NOTHING, pwd_req: None, form_edit: None, pwd_queue: vec![], upd: Upd::None, upd_rx: None, inst: Inst::None, inst_rx: None, drv_key: String::new(), drv_info: None, drv_sync: false, grp_use: false, grp_pages: vec![], thumb_panel, facing, thumbs: HashMap::new() };
+        let mut app = App { pdfium, docs: vec![], tab: Tab::Home, draft: st.clone(), st, printers, show_print: false, prev: 0, pv: None, msg: String::new(), msg_at: None, logo, fs: false, show_info: false, scroll_tab: false, ipc, boot: 0, boot_frames: 0, sel: None, paper: A4, paper_key: (String::new(), String::new()), pv_raw: None, pv_gen: 0, last_size: (0, 0), last_change: Instant::now(), pan: start_pan, search: String::new(), search_hit: None, search_focus: false, jump: false, show_cfg: false, cfg: Settings::default(), cfg_tab: 0, show_pall: false, pa_mode: false, dlg_focus: DlgFocus::default(), over_acc: 0.0, over_at: Instant::now(), edge: (true, false), scroll_reset: None, tabs_overflow: false, task: vec![], tab_drag: None, next_id: 1, quick_rect: egui::Rect::NOTHING, pwd_req: None, form_edit: None, pwd_queue: vec![], pending_save: vec![], upd: Upd::None, upd_rx: None, inst: Inst::None, inst_rx: None, drv_key: String::new(), drv_info: None, drv_sync: false, grp_use: false, grp_pages: vec![], thumb_panel, facing, thumbs: HashMap::new() };
         for a in init { app.open(a); }
         app
     }
@@ -1512,6 +1515,41 @@ impl App {
     }
 
     fn toast(&mut self, s: String) { self.msg = s; self.msg_at = Some(Instant::now()); }
+
+    /// Mette in coda un PDF gia' scritto sul temporaneo: la finestra con la spunta
+    /// «Proteggi con password» decide poi salvataggio normale o cifrato.
+    fn queue_save(&mut self, tmp: PathBuf, dest: PathBuf, success: String, after: pdfprotect::AfterSave) {
+        self.pending_save.push(pdfprotect::PendingSave::new(tmp, dest, success, after, self.st.lang == Lang::En));
+    }
+
+    /// Piccola finestra discreta al salvataggio: spunta «Proteggi con password»
+    /// non attiva di partenza, password solo se la si attiva.
+    fn protect_window(&mut self, ctx: &egui::Context) {
+        if self.pending_save.is_empty() { return; }
+        let keys = self.dlg_keys(ctx, Dlg::Protect);
+        let mut p = self.pending_save.remove(0);
+        let (action, id_first, id_last, id_save) = pdfprotect::draw(ctx, &mut p, keys.enter, keys.esc, ACCENT);
+        self.dlg_finish(ctx, Dlg::Protect, &keys, id_first, id_last, id_save);
+        match action {
+            pdfprotect::ProtectAction::None => self.pending_save.insert(0, p),
+            pdfprotect::ProtectAction::Cancel => {
+                p.discard();
+                self.toast(if self.st.lang == Lang::En { "PDF save cancelled".into() } else { "Salvataggio in PDF annullato".into() });
+            }
+            pdfprotect::ProtectAction::Save => match p.finalize() {
+                Ok(protected) => {
+                    match p.after {
+                        pdfprotect::AfterSave::EditedCopy(di) => if let Some(d) = self.docs.get_mut(di) { d.form_dirty = false; },
+                        pdfprotect::AfterSave::FilledCopy(di) => if let Some(d) = self.docs.get_mut(di) { d.form_dirty = false; },
+                        pdfprotect::AfterSave::None => {}
+                    }
+                    let suffix = if protected { if self.st.lang == Lang::En { " (password protected)" } else { " (protetto con password)" } } else { "" };
+                    self.toast(format!("{}{suffix}", p.success));
+                }
+                Err(e) => { p.error = Some(e); self.pending_save.insert(0, p); }
+            },
+        }
+    }
 
     fn ensure_chars(&mut self, di: usize, page: usize) {
         if di >= self.docs.len() || self.docs[di].text.contains_key(&page) { return; }
@@ -1816,7 +1854,7 @@ impl App {
             .map(|d| sheets_for(&st, d.id, &pages_for(&st, d.cur, d.sizes.len())).len() * c).sum();
         if total == 0 { err("Nessuna pagina da stampare con l'intervallo scelto"); return; }
         let start = if quick { st.quick_start() } else { Instant::now() };
-        self.task.push(PrintTask { ids, items: vec![], group: false, st, di: 0, job: None, sheets: vec![], order: vec![], pos: 0, area: (595.0, 842.0, 72.0), last: None, total, done: 0, cancel: false, quick, start, pdf: None, pdf_pages: vec![], jpgs: HashMap::new() });
+        self.task.push(PrintTask { ids, items: vec![], group: false, st, di: 0, job: None, sheets: vec![], order: vec![], pos: 0, area: (595.0, 842.0, 72.0), last: None, total, done: 0, cancel: false, quick, start, pdf: None, pdf_dest: None, pdf_pages: vec![], jpgs: HashMap::new() });
     }
 
     /// SALVA IN PDF: compone gli stessi fogli della stampa (pagine, esclusioni, scala, colore, copie) e li
@@ -1843,16 +1881,17 @@ impl App {
         if total == 0 { err("Nessuna pagina da salvare con l'intervallo scelto"); return; }
         // testo selezionabile: le pagine originali vengono copiate nel nuovo PDF (nessuna rasterizzazione)
         if st.pdf_text && st.nup == 1 && st.poster < 2 && st.scale != ScaleMode::Custom {
-            match self.save_pdf_vector(idx, &st, &path) {
+            let tmp = pdfprotect::tmp_path(&path);
+            match self.save_pdf_vector(idx, &st, &tmp) {
                 Ok(np) => {
                     let nome = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-                    self.toast(format!("PDF salvato con testo selezionabile: {nome} ({np} pagine)"));
+                    self.queue_save(tmp, path, format!("PDF salvato con testo selezionabile: {nome} ({np} pagine)"), pdfprotect::AfterSave::None);
                 }
-                Err(e) => err(&e),
+                Err(e) => { let _ = std::fs::remove_file(&tmp); err(&e); }
             }
             return;
         }
-        self.task.push(PrintTask { ids, items: vec![], group: false, st, di: 0, job: None, sheets: vec![], order: vec![], pos: 0, area: (self.paper.0, self.paper.1, 300.0), last: None, total, done: 0, cancel: false, quick: false, start: Instant::now(), pdf: Some(path), pdf_pages: vec![], jpgs: HashMap::new() });
+        self.task.push(PrintTask { ids, items: vec![], group: false, st, di: 0, job: None, sheets: vec![], order: vec![], pos: 0, area: (self.paper.0, self.paper.1, 300.0), last: None, total, done: 0, cancel: false, quick: false, start: Instant::now(), pdf: Some(pdfprotect::tmp_path(&path)), pdf_dest: Some(path), pdf_pages: vec![], jpgs: HashMap::new() });
     }
 
     /// Salva in PDF copiando le pagine originali: testo selezionabile e ricercabile, file leggero.
@@ -1906,16 +1945,17 @@ impl App {
         // coincide con la pagina originale (1 su 1, niente poster/scala/toni)
         let tone_on = st.bright != 0 || st.contrast != 0 || st.satur != 0 || st.invert || st.color == ColorMode::Bw;
         if st.pdf_text && st.nup == 1 && st.poster < 2 && st.scale != ScaleMode::Custom && !tone_on {
-            match self.save_group_pdf_vector(&items, &st, &path) {
+            let tmp = pdfprotect::tmp_path(&path);
+            match self.save_group_pdf_vector(&items, &st, &tmp) {
                 Ok(np) => {
                     let nome = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-                    self.toast(format!("PDF unito salvato con testo selezionabile: {nome} ({np} pagine)"));
+                    self.queue_save(tmp, path, format!("PDF unito salvato con testo selezionabile: {nome} ({np} pagine)"), pdfprotect::AfterSave::None);
                 }
-                Err(e) => err(&e),
+                Err(e) => { let _ = std::fs::remove_file(&tmp); err(&e); }
             }
             return;
         }
-        self.task.push(PrintTask { ids: vec![], items, group: true, st, di: 0, job: None, sheets: vec![], order: vec![], pos: 0, area: (self.paper.0, self.paper.1, 300.0), last: None, total, done: 0, cancel: false, quick: false, start: Instant::now(), pdf: Some(path), pdf_pages: vec![], jpgs: HashMap::new() });
+        self.task.push(PrintTask { ids: vec![], items, group: true, st, di: 0, job: None, sheets: vec![], order: vec![], pos: 0, area: (self.paper.0, self.paper.1, 300.0), last: None, total, done: 0, cancel: false, quick: false, start: Instant::now(), pdf: Some(pdfprotect::tmp_path(&path)), pdf_dest: Some(path), pdf_pages: vec![], jpgs: HashMap::new() });
         let _ = ids;
     }
 
@@ -1934,10 +1974,7 @@ impl App {
             dest.pages_mut().copy_page_range_from_document(&d.pdf, p as u16..=p as u16, at)
                 .map_err(|e| format!("Copia della pagina non riuscita: {e}"))?;
         }
-        let tmp = path.with_extension("pdf.tmp");
-        dest.save_to_file(&tmp).map_err(|e| format!("Non riesco a scrivere «{}»: {e}", tmp.display()))?;
-        if path.exists() { let _ = std::fs::remove_file(path); }
-        std::fs::rename(&tmp, path).map_err(|e| format!("Non riesco a completare il salvataggio di «{}»: {e}", path.display()))?;
+        dest.save_to_file(path).map_err(|e| format!("Non riesco a scrivere «{}»: {e}", path.display()))?;
         Ok(order.len())
     }
 
@@ -1977,7 +2014,7 @@ impl App {
         let sheets = sheets_for_items(&st, &items);
         if sheets.is_empty() { return; }
         let total = sheets.len() * st.copies.max(1) as usize;
-        self.task.push(PrintTask { ids: vec![], items, group: true, st, di: 0, job: None, sheets: vec![], order: vec![], pos: 0, area: (595.0, 842.0, 72.0), last: None, total, done: 0, cancel: false, quick: false, start: Instant::now(), pdf: None, pdf_pages: vec![], jpgs: HashMap::new() });
+        self.task.push(PrintTask { ids: vec![], items, group: true, st, di: 0, job: None, sheets: vec![], order: vec![], pos: 0, area: (595.0, 842.0, 72.0), last: None, total, done: 0, cancel: false, quick: false, start: Instant::now(), pdf: None, pdf_dest: None, pdf_pages: vec![], jpgs: HashMap::new() });
     }
 
     /// Elenco delle pagine scelte per la stampa a gruppo (documento + pagina, nell'ordine delle schede).
@@ -2066,6 +2103,7 @@ impl App {
         for mut t in running.drain(..) {
             if t.cancel {
                 if let Some(j) = t.job.as_mut() { j.abort(); }
+                if let Some(p) = t.pdf.as_ref() { let _ = std::fs::remove_file(p); }
                 self.toast(if t.pdf.is_some() { "Salvataggio in PDF annullato".into() } else { "Stampa annullata".into() });
                 continue;
             }
@@ -2078,15 +2116,16 @@ impl App {
                 Ok(true) => kept.push(t),
                 Ok(false) => {
                     if let Some(p) = t.pdf.as_ref() {
-                        let nome = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-                        self.toast(format!("PDF salvato: {nome}"));
+                        let dest = t.pdf_dest.clone().unwrap_or_else(|| p.clone());
+                        let nome = dest.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                        self.queue_save(p.clone(), dest, format!("PDF salvato: {nome}"), pdfprotect::AfterSave::None);
                     } else {
                         let p = t.st.printer.clone();
                         let cosa = if t.group { format!("{} fogli in coda", t.sheets.len()) } else { format!("{} schede in coda", t.ids.len()) };
                         self.toast(format!("Lavoro inviato a «{p}» ({cosa})"));
                     }
                 }
-                Err(e) => { if let Some(j) = t.job.as_mut() { j.abort(); } err(&e); }
+                Err(e) => { if let Some(j) = t.job.as_mut() { j.abort(); } if let Some(p) = t.pdf.as_ref() { let _ = std::fs::remove_file(p); } err(&e); }
             }
         }
         let busy = !kept.is_empty();
@@ -3131,17 +3170,16 @@ impl App {
             self.msg_at = Some(Instant::now());
             return;
         }
-        let tmp = path.with_extension("pdf.tmp");
+        let tmp = pdfprotect::tmp_path(&path);
         let saved = self.docs[di].pdf.save_to_file(&tmp);
         if saved.is_ok() { let _ = write_choice_values(&tmp, &self.docs[di].form); }
-        match saved.and_then(|_| std::fs::rename(&tmp, &path).map_err(|e| pdfium_render::prelude::PdfiumError::IoError(e))) {
+        match saved {
             Ok(_) => {
-                self.docs[di].form_dirty = false;
-                self.msg = if self.st.lang == Lang::En { format!("Filled copy saved: {}", path.display()) } else { format!("Copia compilata salvata: {}", path.display()) };
+                let msg = if self.st.lang == Lang::En { format!("Filled copy saved: {}", path.display()) } else { format!("Copia compilata salvata: {}", path.display()) };
+                self.queue_save(tmp, path, msg, pdfprotect::AfterSave::FilledCopy(di));
             }
-            Err(e) => { self.msg = format!("Salvataggio non riuscito: {e}"); }
+            Err(e) => { let _ = std::fs::remove_file(&tmp); self.msg = format!("Salvataggio non riuscito: {e}"); self.msg_at = Some(Instant::now()); }
         }
-        self.msg_at = Some(Instant::now());
     }
 }
 impl eframe::App for App {
@@ -3740,6 +3778,7 @@ impl eframe::App for App {
         // la vista delle pagine scelta dal menu File resta memorizzata (serve con "Come al precedente avvio")
         if self.st.thumb_on != self.thumb_panel || self.st.facing != self.facing { self.st.thumb_on = self.thumb_panel; self.st.facing = self.facing; }
         if self.st != before { self.st.save(); } // stampante / "N su 1" scelti nella barra restano per "Stampa subito"
+        self.protect_window(ctx); // sopra gli altri dialoghi: decide il salvataggio in attesa
         if !self.dlg_open() { self.dlg_focus.seen = None; self.dlg_focus.pending = None; }
     }
 }

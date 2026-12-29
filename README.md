@@ -199,6 +199,9 @@ Altri comandi sono disponibili direttamente nei menu e nelle barre degli strumen
 - Interfaccia compatta e organizzata.
 - Finestra principale avviata ingrandita.
 
+## 🆕 Novità della versione 3.18.4
+- **Protezione con password al salvataggio**: quando salvi un PDF compare una piccola finestra con la spunta «Proteggi con password» (non attiva di partenza). Se la attivi, il file salvato si apre solo con la password scelta (cifratura AES-256); dopo l'apertura stampa, copia e modifica restano consentite.
+
 ## 🆕 Novità della versione 3.18
 - **Tastiera nelle finestre**: **Invio** conferma l'azione principale (per esempio Stampa), **Esc** annulla o chiude, **Tab** e **Maiusc+Tab** si spostano tra campi e pulsanti con il fuoco ben visibile. Invio non attiva mai da solo azioni distruttive; nei campi di testo su una riga conferma solo il campo, senza stampare.
 - Versione del programma portata alla 3.18.
