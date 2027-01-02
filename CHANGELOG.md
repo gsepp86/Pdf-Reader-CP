@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.18.5 — avvio senza runtime Visual C++ (2027-01-02)
+
+- **Avvio anche su PC senza runtime Visual C++**: il programma non richiede più VCRUNTIME140.dll, quindi si apre anche su computer Windows appena installati o senza le librerie Microsoft aggiuntive.
+
 ## 3.18.4 — protezione con password al salvataggio (2026-12-29)
 
 - **Protezione con password al salvataggio**: quando salvi un PDF compare una piccola finestra con la spunta «Proteggi con password» (non attiva di partenza). Se la attivi, il file salvato si apre solo con la password scelta (cifratura AES-256); dopo l'apertura stampa, copia e modifica restano consentite.

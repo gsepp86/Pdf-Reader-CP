@@ -199,6 +199,9 @@ Altri comandi sono disponibili direttamente nei menu e nelle barre degli strumen
 - Interfaccia compatta e organizzata.
 - Finestra principale avviata ingrandita.
 
+## 🆕 Novità della versione 3.18.5
+- **Avvio anche su PC senza runtime Visual C++**: il programma non richiede più VCRUNTIME140.dll, quindi si apre anche su computer Windows appena installati o senza le librerie Microsoft aggiuntive.
+
 ## 🆕 Novità della versione 3.18.4
 - **Protezione con password al salvataggio**: quando salvi un PDF compare una piccola finestra con la spunta «Proteggi con password» (non attiva di partenza). Se la attivi, il file salvato si apre solo con la password scelta (cifratura AES-256); dopo l'apertura stampa, copia e modifica restano consentite.
 

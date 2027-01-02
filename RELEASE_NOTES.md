@@ -1,3 +1,8 @@
+# PDF Reader CP 3.18.5
+
+## Novità della 3.18.5
+- **Avvio anche su PC senza runtime Visual C++**: il programma non richiede più VCRUNTIME140.dll, quindi si apre anche su computer Windows appena installati o senza le librerie Microsoft aggiuntive.
+
 # PDF Reader CP 3.18.4
 
 ## Novità della 3.18.4
